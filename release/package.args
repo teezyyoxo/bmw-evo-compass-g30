@@ -1,0 +1,59 @@
+# SPDX-License-Identifier: MPL-2.0
+# The package description for tools/package.py (NBTFoundry/manager): one argument
+# per line. `make package` adds the version, sequence, key, output and
+# executable. A native program (the NBT toolchain's QNX target), started by NBT
+# Manager itself: it reads the MOST bridge's socket, which a module cannot.
+# Capabilities and limits: NBTFoundry/manager, docs/app-bridge.md.
+--app
+compass
+--compat
+nbt_6.5_armv7
+--bridge
+1.10
+--bridge-uses
+show,controller
+# service: the compass stays on the cluster while iDrive shows something else,
+# and starts with the car. most: the cluster's drawing terminal and the heading.
+--bridge-optional
+status,live-settings,gamepad,touch,service,most
+# rx 52/00 CFF: the guidance moved between the cluster and the windscreen
+# display (the picture buffer's size changes). rx 82: the terminal's answers,
+# and the car's navigation drawing there (the compass then gives way). rx
+# CD/01 203: the car's heading. tx 82/00: the drawing calls.
+--bridge-most
+rx:52.00.CFF,rx:82.*.*,rx:CD.01.203,tx:82.00.*
+# Settings: key|Label|default|choices, at most 12.
+--setting
+cluster|Compass in the cluster|on|on,off
+--setting
+layout|Cluster layout|auto|auto,classic,plane
+--setting
+labels|Labels|auto|auto,zh,en
+--setting
+style|Compass style|dial|dial,needle
+--setting
+colour|Colour index|4|4,11,7,5,3
+--setting
+letters|Ring letters colour|4|4,11,3,7
+--setting
+size|Picture size|large|large,small
+--setting
+ring|Ring line width|4|4,2,3,6,8,off
+--setting
+demo|Demo: turn by itself|off|off,on
+--setting
+scan|Scan handles at start|on|on,off
+--setting
+debug_log|Debug log|off|off,on
+--icon
+release/icon.png
+--name
+Compass
+# What the phone app shows before an install.
+--property
+Licence|MPL-2.0; fonts OFL-1.1
+--text
+A compass on the instrument cluster, from the car's own heading.
+--text=
+--text
+Draws on the cluster's navigation field over MOST; gives way to the car's navigation.

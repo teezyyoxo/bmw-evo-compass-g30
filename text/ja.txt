@@ -1,0 +1,25 @@
+# SPDX-License-Identifier: MPL-2.0
+# English for now (en.txt).
+title = Compass
+role_service = service
+role_screen = this screen
+starting = Starting
+no_report = No report from the service for 12 s
+heading_live = Heading {1}, from the car
+heading_saved = Heading {1}, last known
+heading_none = No heading yet: the car sends it while it moves
+cluster = Cluster: {1}
+cluster_at = Cluster: {1} ({2})
+no_terminal = Cluster: no drawing terminal found
+calls = Calls sent/answered {1}, refused/unanswered {2}
+pictures = Pictures {1}, gave way to the navigation {2} times
+fields = Fields {1}
+st_off = off in the settings
+st_no_channel = no MOST channel
+st_no_link = no MOST link
+st_no_terminal = no drawing terminal
+st_measuring = measuring
+st_no_layout = layout unknown
+st_yielding = the navigation draws, waiting
+st_silent = not answering, waiting
+st_drawing = drawing
