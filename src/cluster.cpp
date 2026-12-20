@@ -75,7 +75,8 @@ void Engine::reset(State state, uint64_t now_ms) {
 void Engine::set_config(const Config& config, uint64_t now_ms) {
   const bool was = config_.enabled;
   const bool relayout = config.layout != config_.layout;
-  const bool relook = config.chinese != config_.chinese || config.colour != config_.colour || config.dim != config_.dim;
+  const bool relook = config.chinese != config_.chinese || config.colour != config_.colour ||
+                      config.accent != config_.accent || config.north_up != config_.north_up;
   const bool resize = config.large != config_.large || config.line != config_.line || config.dial != config_.dial;
   config_ = config;
   if (!config.enabled) {
@@ -260,20 +261,18 @@ void Engine::queue_texts(bool force) {
   if (!force && !texts_stale_ && heading == text_heading_) return;
   const bool chinese = config_.chinese && chinese_ok_;
   if (config_.dial) {
-    /* The direction's name is in the dial: the top line stays empty. */
-    if (force || texts_stale_) text(handles_.street, "", chinese);
+    /* The degrees are in the dial: the top line stays empty, and the
+     * direction's name (东北, NE) goes where the degrees were, top right. */
+    if (force || texts_stale_) {
+      text(handles_.street, "", chinese);
+      text(handles_.unit, "", false);
+    }
     if (!have_heading_) {
-      if (force || texts_stale_) {
-        text(handles_.distance, "---", false);
-        text(handles_.unit, "", false);
-      }
+      if (force || texts_stale_) text(handles_.distance, "---", false);
     } else {
       const int sector = rose::sector(heading);
       if (force || texts_stale_ || text_heading_ < 0 || rose::sector(text_heading_) != sector)
-        text(handles_.unit, rose::abbreviation(sector), false);
-      char degrees[16];
-      snprintf(degrees, sizeof(degrees), "%03d", rose::wrap(heading));
-      text(handles_.distance, degrees, false);
+        text(handles_.distance, chinese ? rose::name_zh(sector) : rose::abbreviation(sector), chinese);
     }
     text_heading_ = heading;
     texts_stale_ = false;
@@ -309,14 +308,23 @@ void Engine::queue_picture(int heading) {
   uint16_t item = 0;
   size_t n;
   if (config_.dial) {
-    const size_t count =
-        dial::build(dial_box_, heading, heading, config_.chinese, config_.colour, config_.dim, polys_, dial::kMaxPolys);
+    dial::Look look;
+    look.north_up = config_.north_up;
+    look.chinese = config_.chinese;
+    look.have_heading = have_heading_;
+    look.main = config_.colour;
+    look.accent = config_.accent;
+    const size_t count = dial::build(dial_box_, heading, look, polys_, dial::kMaxPolys);
     int colour = -1;
+    bool width = false;
     for (size_t i = 0; i < count; ++i) {
       const dial::Poly& p = polys_[i];
       if (p.line) {
-        hud::set_line_width(&cmd, target, config_.line ? config_.line : 4);
-        push(cmd);
+        if (!width) { /* once, for the ring's lines */
+          hud::set_line_width(&cmd, target, config_.line ? config_.line : 4);
+          push(cmd);
+          width = true;
+        }
       } else if (p.colour != colour) {
         colour = p.colour;
         hud::set_fill_color(&cmd, target, p.colour);

@@ -931,11 +931,20 @@ OTHER DEALINGS IN THE FONT SOFTWARE.
 
 ========================================================================
 
-Noto Sans CJK SC Medium: the outlines of the characters 北 东 南 西 the compass draws
+Noto Sans CJK SC Bold: the outlines of the characters 北 东 南 西 the compass draws
 (src/glyphs.inc, written by tools/make_glyphs.py), (c) 2014-2021 Adobe
 (http://www.adobe.com/), with Reserved Font Name 'Source', licensed under the SIL
 Open Font License, Version 1.1, whose text is in the Noto Sans CJK section above.
 Only polygon data derived from the four glyphs is included; no font file.
+
+========================================================================
+
+Inter Display SemiBold 4.0 (https://github.com/rsms/inter): the outlines of the
+characters N E S W, the digits, the degree sign and the hyphen the compass draws
+(src/glyphs.inc, written by tools/make_glyphs.py), Copyright 2016-2023 The Inter
+Project Authors, licensed under the SIL Open Font License, Version 1.1, whose text
+is in the Noto Sans CJK section above. Only polygon data derived from these glyphs
+is included; no font file.
 
 ========================================================================
 

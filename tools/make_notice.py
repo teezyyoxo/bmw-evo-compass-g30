@@ -53,11 +53,17 @@ def main():
         "MPL-2.0: this application and the NBT App SDK (https://github.com/NBTFoundry/sdk)\n\n"
         + (ROOT / "LICENSES/MPL-2.0.txt").read_text(),
         sdk_notices,
-        "Noto Sans CJK SC Medium: the outlines of the characters 北 东 南 西 the compass draws\n"
+        "Noto Sans CJK SC Bold: the outlines of the characters 北 东 南 西 the compass draws\n"
         "(src/glyphs.inc, written by tools/make_glyphs.py), (c) 2014-2021 Adobe\n"
         "(http://www.adobe.com/), with Reserved Font Name 'Source', licensed under the SIL\n"
         "Open Font License, Version 1.1, whose text is in the Noto Sans CJK section above.\n"
         "Only polygon data derived from the four glyphs is included; no font file.\n",
+        "Inter Display SemiBold 4.0 (https://github.com/rsms/inter): the outlines of the\n"
+        "characters N E S W, the digits, the degree sign and the hyphen the compass draws\n"
+        "(src/glyphs.inc, written by tools/make_glyphs.py), Copyright 2016-2023 The Inter\n"
+        "Project Authors, licensed under the SIL Open Font License, Version 1.1, whose text\n"
+        "is in the Noto Sans CJK section above. Only polygon data derived from these glyphs\n"
+        "is included; no font file.\n",
         "picolibc, the C library of the NBT toolchain's runtime, linked statically "
         "(https://github.com/picolibc/picolibc)\n\n"
         + (runtime / "COPYING.picolibc").read_text() + RULE.lstrip("\n")

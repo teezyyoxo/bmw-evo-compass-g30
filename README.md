@@ -9,10 +9,10 @@ The car's heading as a compass **on the instrument cluster** of a BMW with an
 NBT Evo (iDrive 6) head unit, built on the [NBT App SDK](https://github.com/NBTFoundry/sdk)
 and installed through [NBT Manager](https://github.com/NBTFoundry/manager).
 
-**Status: 0.4.0.** Seen on one car: a BMW F30 with the 6WB cluster (layout
+**Status: 0.5.1.** Seen on one car: a BMW F30 with the 6WB cluster (layout
 `plane`, buffer 221x158): the needle, the Chinese direction name and the
 degrees show. Other clusters are untested.
-![The dial in Chinese and English](docs/assets/labels.png)
+![The dial on a 6WB, simulated from a photo of the car: north up in Chinese at night, heading up in English by day, north up in Chinese by day](docs/assets/dial.png)
 
 **Install:** once released, from the NBT Manager phone app's Apps tab. A
 developer build signed with your own key: [docs/car-test.zh.md](docs/car-test.zh.md) (Chinese).
@@ -28,9 +28,14 @@ draw, over MOST, on the terminal the car's navigation uses for its turn arrows
 package send there (`--bridge-most` in `release/package.args`).
 
 - `src/hudterm.*`: the terminal's calls (visibility, text, polygons, sizes).
-- `src/dial.*`: the dial (the default style), after the 221x158 artwork: the ring and 32 ticks as one line
-  of 97 points, 北 东 南 西 and the name in the middle as filled polygons (`src/glyphs.inc`, from Noto Sans CJK SC by
-  `tools/make_glyphs.py`), the pointer; at most 16 polygons a picture.
+- `src/dial.*`: the dial (the default style), all filled polygons: a solid ring round a black
+  face whose edge is cut in at every 30 degrees for the ticks, 北 东 南 西 (or N E S W) and the
+  degrees in the middle (`src/glyphs.inc`, from Noto Sans CJK SC and Inter Display by
+  `tools/make_glyphs.py`; a glyph's holes cut open, so only its strokes are drawn), and the chevron across the
+  ring for the car's nose. North up, the dial stays put and the chevron goes round it; heading
+  up, the chevron stays at the top and the dial turns. At most 28 polygons a picture. No lines,
+  no slits and no black over other shapes: a 6WB draws a round bead at every point of a line,
+  a dark edge along a slit, and black about 1.3 pixels past its edge (seen at night on an F30).
 - `src/rose.*`: the needle style, and the shared angle helpers.
 - `src/cluster.*`: the engine. It asks the picture buffers' sizes to find the
   layout, draws into the hidden buffer and swaps, keeps at most six calls
@@ -47,10 +52,11 @@ package send there (`--bridge-most` in `release/package.args`).
 | `plane` | 0x17 | 0x1A, 0x1B, 0x1C | 0x1F, 0x20 | handle 0x1F reports 221x158 |
 
 The cluster's bitmap call is not used: on the layouts known so far bitmaps are
-accepted and not shown in the picture fields, polygons are. The dial redraws
-the author's 221x158 artwork with polygons (`docs/assets/dial-vs-artwork.png`: the artwork above,
-the dial below).
-On a 6WB, lines (the ring) are always the cluster's grey; filled shapes take the colour index.
+accepted and not shown in the picture fields, polygons are. The dial is drawn with polygons
+(`docs/assets/dial.png`: drawn as the cluster draws it, without smoothing and with black
+spreading 1.3 pixels, as on the car: north up in Chinese at night, heading up in English by
+day, north up in Chinese by day).
+On a 6WB, lines (the needle style's ring) are always the cluster's grey; filled shapes take the colour index.
 
 ## Languages
 
@@ -68,10 +74,11 @@ fails while they are stale. The dial's characters are polygons from
 | Cluster layout | auto, classic, plane | when auto finds nothing |
 | Labels | auto, zh, en | the dial's 北 东 南 西 or N E S W; auto follows NBT Manager's language |
 | Colour index | 4, 11, 7, 5, 3 | the cluster's palette: on a 6WB 4 is white by day and orange at night, 11 orange and dark orange |
-| Compass style | dial, needle | dial: the artwork's look; needle: the look of 0.2.0 |
-| Ring letters colour | 4, 11, 3, 7 | the ring's 东 南 西; 北 and the rest take Colour index |
+| Orientation | north, heading | north: north at the top, the chevron turns ([#2](https://github.com/beyondblog/bmw-evo-compass/issues/2)); heading: the chevron at the top, the dial turns |
+| Compass style | dial, needle | dial: the look of 0.5.1; needle: the look of 0.2.0 |
+| North and pointer colour | 11, 4, 3, 7 | 北 (N) and the chevron; the rest take Colour index |
 | Picture size | large, small | large fills the 221x158 field; small when its edges are cut off |
-| Ring line width | 4, 2, 3, 6, 8, off | the ring and its ticks as one line; off draws single ticks |
+| Ring line width | 4, 2, 3, 6, 8, off | needle style only: the ring and its ticks as one line; off draws single ticks |
 | Demo: turn by itself | off, on | a full turn in 36 s, to see it move while parked |
 | Scan handles at start | on, off | asks the size of handles 01-40 once (read only), for the log |
 | Debug log | off, on | every message on the terminal |

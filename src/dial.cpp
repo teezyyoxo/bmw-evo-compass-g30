@@ -7,15 +7,31 @@ namespace dial {
 namespace {
 
 struct GlyphPart {
-  uint8_t glyph; /* 0 北, 1 东, 2 南, 3 西 */
+  uint8_t glyph; /* its place in make_glyphs.py's CHARS */
   uint8_t count;
   const int16_t* points; /* x, y pairs; 256 to the em, y down */
 };
 
 #include "glyphs.inc"
 
-const int kRing = 55, kTickMajor = 66, kTickMid = 64, kTickMinor = 60; /* artwork pixels */
-const int kLetterRadius = 43, kLetterEm = 16, kNameEm = 30, kNameEm2 = 26; /* one, two characters */
+/* Glyphs by their place in CHARS. */
+const int8_t kZhNorth = 0, kEnNorth = 4, kDigit0 = 8, kDash = 19; /* 18: the degree sign, unused */
+
+/* The artwork, in pixels at scale 256 (the largest that fits a 158 pixel
+ * high picture). A solid ring, and over it the black face, whose edge dips
+ * in every 30 degrees so that the ring shows through as a tick (a wedge at
+ * the four directions). No lines: the cluster draws a bead at every point of
+ * a line. */
+/* On the car (F30, 6WB) black spreads about 1.3 pixels past its edge: the
+ * face is drawn that much smaller, its ticks that much wider and longer. */
+const int kRing = 77, kFace = 72;
+const int kTick = 62, kTickMajor = 59, kTickHalf = 640; /* a tick's half width: 2.5 pixels at 256 */
+const int kTickMajorSpread = 6;                         /* degrees either side of a wedge's point */
+const int kDiscStep = 5, kFaceStep = 6;                 /* degrees between a circle's points */
+const int kLetterRadius = 48, kLetterEmZh = 24, kLetterEmEn = 24, kDegreesEm = 30;
+/* The chevron lies across the ring, its tip on the ring's edge. */
+const int kChevronTip = kRing, kChevronBase = 61, kChevronNotch = 67, kChevronSpread = 11; /* degrees */
+const uint8_t kBlack = 9;
 
 int scaled(const Box& box, int artwork) { return (artwork * box.scale + 128) >> 8; }
 
@@ -29,10 +45,53 @@ hud::Point polar(const Box& box, int r, int angle) {
   return p;
 }
 
+/* As polar(), then `side` 1/256 artwork pixels to the right, across the
+ * radius (for a tick of even width). */
+hud::Point polar_side(const Box& box, int r, int angle, int side) {
+  const long rr = static_cast<long>(r) * box.scale, ss = static_cast<long>(side) * box.scale / 256;
+  const long s = rose::sin_q14(angle), c = rose::sin_q14(angle + 90);
+  const long x = (rr * s + ss * c) / 16384, y = (rr * c - ss * s) / 16384;
+  hud::Point p;
+  p.x = static_cast<int16_t>(box.cx + (x >= 0 ? (x + 128) >> 8 : -((-x + 128) >> 8)));
+  p.y = static_cast<int16_t>(box.cy - (y >= 0 ? (y + 128) >> 8 : -((-y + 128) >> 8)));
+  return p;
+}
+
+/* A filled circle of radius `r`, a point every `step` degrees. */
+void disc(const Box& box, int r, int step, uint8_t colour, Poly& p) {
+  p.colour = colour;
+  p.line = false;
+  p.count = 0;
+  for (int a = 0; a < 360; a += step) p.points[p.count++] = polar(box, r, a);
+}
+
+/* The face: a circle whose edge goes in to a tick every 30 degrees from
+ * `north`, a triangle at the four directions and a narrow notch between. */
+void face(const Box& box, int north, uint8_t colour, Poly& p) {
+  p.colour = colour;
+  p.line = false;
+  p.count = 0;
+  for (int k = 0; k < 360 / kFaceStep; ++k) {
+    const int offset = k * kFaceStep, angle = north + offset;
+    if (offset % 90 == 0) {
+      p.points[p.count++] = polar(box, kFace, angle - kTickMajorSpread);
+      p.points[p.count++] = polar(box, kTickMajor, angle);
+      p.points[p.count++] = polar(box, kFace, angle + kTickMajorSpread);
+    } else if (offset % 30 == 0) {
+      p.points[p.count++] = polar_side(box, kFace + 1, angle, -kTickHalf);
+      p.points[p.count++] = polar_side(box, kTick, angle, -kTickHalf);
+      p.points[p.count++] = polar_side(box, kTick, angle, kTickHalf);
+      p.points[p.count++] = polar_side(box, kFace + 1, angle, kTickHalf);
+    } else {
+      p.points[p.count++] = polar(box, kFace, angle);
+    }
+  }
+}
+
 /* Glyph `glyph_index` from `parts`, its origin at x, its em box's middle at
  * y, `em` pixels. */
-size_t glyph(const GlyphPart* parts, size_t part_count, int glyph_index, int x, int y, int em, uint8_t colour, Poly* out,
-             size_t max) {
+size_t glyph(const GlyphPart* parts, size_t part_count, int glyph_index, int x, int y, int em, uint8_t colour,
+             Poly* out, size_t max) {
   size_t n = 0;
   for (size_t i = 0; i < part_count && n < max; ++i) {
     if (parts[i].glyph != glyph_index) continue;
@@ -49,89 +108,82 @@ size_t glyph(const GlyphPart* parts, size_t part_count, int glyph_index, int x, 
   return n;
 }
 
-/* A word of up to two glyphs centred on (cx, cy): its advances' width. */
-size_t word(const GlyphPart* parts, size_t part_count, const int8_t* glyphs, int cx, int cy, int em, uint8_t colour,
-            Poly* out, size_t max) {
+/* A word of `count` glyphs centred on (cx, cy): its advances' width. */
+size_t word(const GlyphPart* parts, size_t part_count, const int8_t* glyphs, size_t count, int cx, int cy, int em,
+            uint8_t colour, Poly* out, size_t max) {
   int width = 0;
-  for (int i = 0; i < 2 && glyphs[i] >= 0; ++i) width += kAdvance[glyphs[i]] * em / 256;
+  for (size_t i = 0; i < count; ++i) width += kAdvance[glyphs[i]] * em / 256;
   int x = cx - width / 2;
   size_t n = 0;
-  for (int i = 0; i < 2 && glyphs[i] >= 0; ++i) {
+  for (size_t i = 0; i < count; ++i) {
     n += glyph(parts, part_count, glyphs[i], x, cy, em, colour, out + n, max - n);
     x += kAdvance[glyphs[i]] * em / 256;
   }
   return n;
 }
 
+const size_t kSmall = sizeof(kSmallParts) / sizeof(kSmallParts[0]);
+const size_t kLarge = sizeof(kLargeParts) / sizeof(kLargeParts[0]);
+
 }  // namespace
 
 Box fit(int width, int height, int percent) {
   Box box;
-  int scale = width * 256 / 221;
-  if (height * 256 / 158 < scale) scale = height * 256 / 158;
-  box.scale = scale * percent / 100;
+  const int half = (width < height ? width : height) / 2 - 2; /* the rim fits, with a pixel to spare */
+  box.scale = half * 256 / kRing * percent / 100;
   box.cx = width / 2;
-  box.cy = height * 81 / 158 + (scale - box.scale) * 4 / 256; /* a smaller dial sits a little lower: clear of the top */
+  box.cy = height / 2;
   return box;
 }
 
-size_t build(const Box& box, int heading, int name_heading, bool chinese, uint8_t main_colour, uint8_t dim_colour,
-             Poly* out, size_t max) {
+size_t build(const Box& box, int heading, const Look& look, Poly* out, size_t max) {
   if (max < kMaxPolys || box.scale < 64) return 0;
-  const int north = -rose::wrap(heading);
+  heading = rose::wrap(heading);
+  const int north = look.north_up ? 0 : -heading; /* where north is on the picture */
+  const int nose = look.north_up ? heading : 0;   /* where the chevron points */
   size_t n = 0;
 
-  /* The ring and its ticks: one line, around the circle and out to each
-   * tick's end and back. */
-  Poly& ring = out[n++];
-  ring.colour = main_colour;
-  ring.line = true;
-  ring.count = 0;
-  for (int k = 0; k < 32; ++k) { /* every 11.25 degrees: 97 points */
-    const int angle = north + (k * 45 + 2) / 4;
-    const int reach = k % 8 == 0 ? kTickMajor : k % 4 == 0 ? kTickMid : kTickMinor;
-    ring.points[ring.count++] = polar(box, kRing, angle);
-    ring.points[ring.count++] = polar(box, reach, angle);
-    ring.points[ring.count++] = polar(box, kRing, angle);
-  }
-  ring.points[ring.count++] = ring.points[0];
+  /* The ring, the face over it. */
+  disc(box, kRing, kDiscStep, look.main, out[n++]);
+  face(box, north, kBlack, out[n++]);
 
-  /* The directions on the ring, upright: glyphs 0-3 Chinese, 4-7 Latin (a
-   * capital is smaller than a character: a larger em). */
-  const int base = chinese ? 0 : 4;
+  const int8_t base = look.chinese ? kZhNorth : kEnNorth;
+  const int letter_em = scaled(box, look.chinese ? kLetterEmZh : kLetterEmEn);
   const bool letters = box.scale >= 160; /* below that they would be a few pixels */
-  const int letter_em = scaled(box, chinese ? kLetterEm : kLetterEm * 5 / 4);
-  const size_t small = sizeof(kSmallParts) / sizeof(kSmallParts[0]);
+  int8_t text[3]; /* no degree sign: its thin ring would vanish under the cluster's dark edge */
+  if (look.have_heading) {
+    text[0] = static_cast<int8_t>(kDigit0 + heading / 100);
+    text[1] = static_cast<int8_t>(kDigit0 + heading / 10 % 10);
+    text[2] = static_cast<int8_t>(kDigit0 + heading % 10);
+  } else {
+    text[0] = text[1] = text[2] = kDash;
+  }
+  const int degrees_em = scaled(box, kDegreesEm);
+
+  /* The accent colour: north and the chevron. */
   if (letters) {
-    for (int d = 0; d < 4; ++d) {
+    const hud::Point at = polar(box, kLetterRadius, north);
+    n += word(kSmallParts, kSmall, &base, 1, at.x, at.y, letter_em, look.accent, out + n, max - n);
+  }
+  if (look.have_heading) {
+    Poly& chevron = out[n++];
+    chevron.colour = look.accent;
+    chevron.line = false;
+    chevron.count = 4;
+    chevron.points[0] = polar(box, kChevronTip, nose);
+    chevron.points[1] = polar(box, kChevronBase, nose + kChevronSpread);
+    chevron.points[2] = polar(box, kChevronNotch, nose);
+    chevron.points[3] = polar(box, kChevronBase, nose - kChevronSpread);
+  }
+  /* The main colour: east, south, west and the degrees. */
+  if (letters) {
+    for (int d = 1; d < 4; ++d) {
       const hud::Point at = polar(box, kLetterRadius, north + 90 * d);
-      const int8_t one[2] = {static_cast<int8_t>(base + d), -1};
-      n += word(kSmallParts, small, one, at.x, at.y, letter_em, d == 0 ? main_colour : dim_colour, out + n, max - n);
+      const int8_t one = static_cast<int8_t>(base + d);
+      n += word(kSmallParts, kSmall, &one, 1, at.x, at.y, letter_em, look.main, out + n, max - n);
     }
   }
-
-  /* The car's nose: a fixed pointer above the ring. */
-  Poly& nose = out[n++];
-  nose.colour = main_colour;
-  nose.line = false;
-  nose.count = 3;
-  nose.points[0].x = static_cast<int16_t>(box.cx - scaled(box, 7));
-  nose.points[0].y = static_cast<int16_t>(box.cy - scaled(box, 79));
-  nose.points[1].x = static_cast<int16_t>(box.cx + scaled(box, 7));
-  nose.points[1].y = nose.points[0].y;
-  nose.points[2].x = static_cast<int16_t>(box.cx);
-  nose.points[2].y = static_cast<int16_t>(box.cy - scaled(box, 71));
-
-  /* The direction the car faces, in the middle: one or two glyphs (东北 is
-   * east then north in Chinese, NE north then east). */
-  static const int8_t kZh[8][2] = {{0, -1}, {1, 0}, {1, -1}, {1, 2}, {2, -1}, {3, 2}, {3, -1}, {3, 0}};
-  static const int8_t kEn[8][2] = {{4, -1}, {4, 5}, {5, -1}, {6, 5}, {6, -1}, {6, 7}, {7, -1}, {4, 7}};
-  const int8_t* name = (chinese ? kZh : kEn)[rose::sector(name_heading)];
-  const bool two = name[1] >= 0;
-  const int em = chinese ? scaled(box, letters ? (two ? kNameEm2 : kNameEm) : (two ? 36 : 40))
-                         : scaled(box, letters ? (two ? 34 : 40) : (two ? 44 : 50));
-  n += word(kLargeParts, sizeof(kLargeParts) / sizeof(kLargeParts[0]), name, box.cx, box.cy, em, main_colour, out + n,
-            max - n);
+  n += word(kLargeParts, kLarge, text, 3, box.cx, box.cy, degrees_em, look.main, out + n, max - n);
   return n;
 }
 

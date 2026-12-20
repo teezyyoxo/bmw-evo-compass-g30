@@ -210,27 +210,66 @@ class ServiceTest(unittest.TestCase):
         seen = bridge.wait_for(lambda f, d: f == 0x20E)
         calls = [(f, d) for _, f, d in seen]
         self.assertIn((0x204, bytes([0, 0x17, 1])), calls)
-        self.assertIn((0x210, bytes([0, 0x1A, 1]) + b"\x00"), calls)  # the name is in the dial
-        self.assertIn((0x210, bytes([0, 0x1B, 1]) + b"---\x00"), calls)
+        self.assertIn((0x210, bytes([0, 0x1A, 1]) + b"\x00"), calls)  # the top line stays empty
+        self.assertIn((0x210, bytes([0, 0x1B, 1]) + b"---\x00"), calls)  # top right: no direction yet
+        self.assertIn((0x210, bytes([0, 0x1C, 1]) + b"\x00"), calls)
         self.assertEqual(calls[-1], (0x20E, bytes([0, 0x20, 0, 0x1F])))
         picture = calls[calls.index((0x220, bytes([0, 0x20]))) + 3:]  # after both buffers were emptied and shown
-        # The dial: the line width, the ring with its 32 ticks as one line, the colour, the filled shapes.
-        self.assertEqual(picture[0], (0x219, bytes([0, 0x1F, 4])))
-        handle, item, kind, count = struct.unpack_from(">HHBB", picture[1][1])
-        self.assertEqual((picture[1][0], handle, item, kind, count), (0x21D, 0x1F, 0, 2, 97))
-        self.assertEqual(picture[1][1][6:10], picture[1][1][-4:])  # closed
-        self.assertEqual(picture[2], (0x21B, bytes([0, 0x1F, 4])))
-        shapes = [d for f, d in picture if f == 0x21D][1:]
-        self.assertEqual([struct.unpack_from(">HHB", d)[2] for d in shapes], [3] * len(shapes))
-        self.assertEqual([struct.unpack_from(">H", d, 2)[0] for d in shapes], list(range(1, len(shapes) + 1)))
-        self.assertLessEqual(len(shapes) + 1, 16)
+        # The ring: a filled disc of 72 points, then the black face with its 12
+        # ticks cut in. No lines (no line width).
+        self.assertNotIn(0x219, [f for f, _ in picture])
+        self.assertEqual(picture[:4], [
+            (0x21B, bytes([0, 0x1F, 4])), (0x21D, picture[1][1]),
+            (0x21B, bytes([0, 0x1F, 9])), (0x21D, picture[3][1])])
+        self.assertEqual([struct.unpack_from(">BB", picture[i][1], 4) for i in (1, 3)], [(3, 72), (3, 92)])
+        self.assertEqual(picture[1][1][6:10], struct.pack(">hh", 110, 2))  # the ring's top: 77 pixels up
+        # North in the accent colour, then E S W and "---" in the main one: no chevron without a heading.
+        self.assertEqual(picture[4], (0x21B, bytes([0, 0x1F, 11])))
+        fills = [d for f, d in picture if f == 0x21D]
+        self.assertEqual(len(fills), 2 + 1 + 3 + 3)
+        self.assertEqual([struct.unpack_from(">HHB", d)[1:] for d in fills], [(i, 3) for i in range(len(fills))])
+        self.assertEqual(picture.count((0x21B, bytes([0, 0x1F, 9]))), 1)
         for f, data in picture:
-            if f != 0x21D:
-                continue
-            for x, y in struct.iter_unpack(">hh", data[6:]):
-                self.assertTrue(0 <= x <= 220 and 0 <= y <= 157, (x, y))  # inside the 221 x 158 plane
-        # The pointer: the filled triangle above the ring, its tip down.
-        self.assertIn(struct.pack(">hhhhhh", 103, 2, 117, 2, 110, 10), b"".join(d[6:] for d in shapes))
+            if f == 0x21D:
+                for x, y in struct.iter_unpack(">hh", data[6:]):
+                    self.assertTrue(0 <= x <= 220 and 0 <= y <= 157, (x, y))  # inside the 221 x 158 plane
+
+    def heading_east(self, **settings):
+        """The calls once the car faces east and the pictures have stepped there
+        (15 degrees a picture), and the last picture's filled shapes."""
+        bridge = Bridge({0x1F: (221, 158), 0x20: (221, 158)})
+        self.launch(bridge, scan="off", **settings)
+        bridge.wait_for(lambda f, d: f == 0x20E)
+        time.sleep(0.5)
+        bridge.taken()
+        bridge.end.send(message(0x203F, 0xFFFF, 0xCD, 1, 0x203, 0xC, bytes([192, 0x80, 0, 0, 0, 0x80, 0])))
+        time.sleep(5)
+        calls = [(f, d) for _, f, d in bridge.taken()]
+        self.assertGreaterEqual(sum(1 for f, _ in calls if f == 0x20E), 6)  # 15, 30 ... 90
+        # A picture ends with the swap and the old buffer emptied: the last
+        # one lies between the last two 0x220.
+        ends = [i for i, (f, _) in enumerate(calls) if f == 0x220]
+        return calls, [d for f, d in calls[ends[-2]:ends[-1]] if f == 0x21D and struct.unpack_from(">B", d, 4)[0] == 3]
+
+    def test_north_up_turns_the_chevron(self):
+        calls, fills = self.heading_east(labels="zh")
+        chevrons = [d for d in fills if struct.unpack_from(">B", d, 5)[0] == 4]
+        self.assertEqual(chevrons[0][6:10], struct.pack(">hh", 187, 79))  # its tip right of the ring: east
+        # 北 stays at the top (its first point as drawn for north up), the direction goes top right.
+        self.assertEqual(fills[2][6:10], struct.pack(">hh", 98, 36))
+        self.assertIn((0x210, bytes([0, 0x1B, 0]) + "东".encode("utf-16-be") + b"\x00\x00"), calls)
+        # The ring and face, 北东南西 (17 pieces: 西's holes cut open), the chevron, 0 9 0 (each glyph with
+        # a hole in two pieces), and black only for the face.
+        self.assertEqual(len(fills), 2 + 17 + 1 + 6 + 1)
+        self.assertEqual(calls.count((0x21B, bytes([0, 0x20, 9]))) + calls.count((0x21B, bytes([0, 0x1F, 9]))),
+                         sum(1 for f, d in calls if f == 0x20E))
+
+    def test_heading_up_turns_the_ring(self):
+        calls, fills = self.heading_east(labels="en", orientation="heading")
+        chevrons = [d for d in fills if struct.unpack_from(">B", d, 5)[0] == 4 and d[6:10] == struct.pack(">hh", 110, 2)]
+        self.assertEqual(len(chevrons), 1)  # at the top, pointing up
+        self.assertIn((0x210, bytes([0, 0x1B, 1]) + b"E\x00"), calls)
+        self.assertEqual(len(fills), 2 + 4 + 1 + 7)  # 0 9 0 in seven pieces
 
     def test_the_needle_style_on_the_plane(self):
         bridge = Bridge({0x1F: (221, 158), 0x20: (221, 158)})
@@ -253,19 +292,18 @@ class ServiceTest(unittest.TestCase):
         return [d for f, d in picture if f == 0x21D]
 
     def test_the_dial_follows_the_language(self):
-        """No heading yet (north): Chinese draws 北 东 南 西 on the ring and 北 in the
-        middle (8 + 2 polygons), English N E S W and N (4 + 1); both the ring and
-        the pointer."""
-        self.assertEqual(len(self.dial_polygons(labels="zh")), 1 + 8 + 1 + 2)
-        self.assertEqual(len(self.dial_polygons(labels="en")), 1 + 4 + 1 + 1)
+        """No heading yet: the ring and the face (2 polygons), 北 东 南 西 (17
+        pieces: 西's holes cut open) or N E S W (4), and --- in the middle."""
+        self.assertEqual(len(self.dial_polygons(labels="zh")), 2 + 17 + 3)
+        self.assertEqual(len(self.dial_polygons(labels="en")), 2 + 4 + 3)
 
     def test_auto_labels_take_the_managers_language(self):
         os.environ["NBT_LANGUAGE"] = "zh"
         try:
-            self.assertEqual(len(self.dial_polygons(labels="auto")), 12)
+            self.assertEqual(len(self.dial_polygons(labels="auto")), 22)
         finally:
             del os.environ["NBT_LANGUAGE"]
-        self.assertEqual(len(self.dial_polygons(labels="auto")), 7)  # English without one
+        self.assertEqual(len(self.dial_polygons(labels="auto")), 9)  # English without one
 
 if __name__ == "__main__":
     unittest.main()

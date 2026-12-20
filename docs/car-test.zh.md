@@ -1,5 +1,5 @@
 <!-- SPDX-License-Identifier: MPL-2.0 -->
-# 上车测试指南（0.4.0）
+# 上车测试指南（0.5.1）
 
 > 这是开发者自签名版本的测试流程。普通用户请在 NBT Manager 手机 App 的 Apps 页安装社区发布版。
 > 注意：同一个应用只认第一次安装时的签名密钥。从自签名版换到社区版，需要先卸载自签名版。
@@ -14,7 +14,7 @@
 
 | 文件 | 用途 |
 | --- | --- |
-| `dist/compass-0.4.0.nbt` | 安装包（已用你的开发者密钥签名） |
+| `dist/compass-0.5.1.nbt` | 安装包（已用你的开发者密钥签名） |
 | `release/developer-public.pem` | 开发者公钥，指纹 `2e7e 0e68 201e 965b` |
 | `keys/compass-signing-key.pem` | 私钥。**不要外传、不要提交到 git**，以后每次打包都要用它 |
 
@@ -24,7 +24,7 @@
 2. **添加开发者密钥（只需一次）**：把 `developer-public.pem` 传到手机。
    手机应用：Car › Manage › Developer keys › Pick a key file，选中它，Send to the car。
    车机会问是否添加，核对指纹是 `2e7e 0e68 201e 965b`，选 Yes。
-3. **安装**：把 `compass-0.4.0.nbt` 传到手机，在应用里导入并安装。
+3. **安装**：把 `compass-0.5.1.nbt` 传到手机，在应用里导入并安装。
    车机的审核页会列出权限：后台运行（background）、MOST 总线、发送车辆指令（send car commands）。确认安装。
 4. **打开演示模式**：在 Compass 的设置里把 **Demo: turn by itself** 设为 on。
    这样驻车时指南针也会自己转（36 秒一圈），不用开车就能看到动画。
@@ -79,7 +79,7 @@
 make -C ../sdk toolchain            # 只需一次
 make -j"$(nproc)" host test         # 电脑上的测试
 make -j"$(nproc)" native
-make APP_KEY=keys/compass-signing-key.pem APP_VERSION=0.4.1 APP_SEQ=4001 package
+make APP_KEY=keys/compass-signing-key.pem APP_VERSION=0.5.2 APP_SEQ=5002 package
 ```
 
 `APP_SEQ` 每次发布必须比上一次大，车机才会当作更新。

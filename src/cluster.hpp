@@ -43,9 +43,19 @@ struct Config {
   bool large;          /* the picture as large as the buffer allows */
   uint8_t line;        /* the ring's line width; 0: no ring (needle style: single ticks) */
   bool dial;           /* the dial (dial.hpp), else the needle (rose.hpp) */
-  uint8_t dim;         /* the dial's 东 南 西 on the ring */
+  bool north_up;       /* the dial: the ring fixed, north at the top, the chevron turning */
+  uint8_t accent;      /* the dial: north and the chevron */
   Config()
-      : enabled(true), layout(kLayoutAuto), chinese(true), colour(4), scan(true), large(true), line(4), dial(true), dim(4) {}
+      : enabled(true),
+        layout(kLayoutAuto),
+        chinese(true),
+        colour(4),
+        scan(true),
+        large(true),
+        line(4),
+        dial(true),
+        north_up(true),
+        accent(11) {}
 };
 
 enum State {

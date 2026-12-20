@@ -114,7 +114,15 @@ bool write_in_place(const char* path, const char* text) {
 /* The compass at work: the bridge's MOST channel, the cluster, the heading. */
 class Compass {
  public:
-  Compass() : lifecycle_(NULL), have_most_(false), demo_(false), memory_(true), saved_(-1), saved_at_(0), reported_at_(0) {}
+  Compass()
+      : lifecycle_(NULL),
+        have_most_(false),
+        demo_(false),
+        memory_(true),
+        saved_once_(false),
+        saved_(-1),
+        saved_at_(0),
+        reported_at_(0) {}
 
   void start(nbt::app::Lifecycle* lifecycle, uint64_t now_ms) {
     lifecycle_ = lifecycle;
@@ -151,8 +159,9 @@ class Compass {
     const int line = atoi(s.get("ring", "4")); /* "off" reads as 0 */
     config.line = static_cast<uint8_t>(line >= 0 && line <= 24 ? line : 4);
     config.dial = strcmp(s.get("style", "dial"), "needle") != 0;
-    const int dim = atoi(s.get("letters", "4"));
-    config.dim = static_cast<uint8_t>(dim >= 0 && dim <= 31 ? dim : config.colour);
+    config.north_up = strcmp(s.get("orientation", "north"), "heading") != 0;
+    const int accent = atoi(s.get("accent", "11"));
+    config.accent = static_cast<uint8_t>(accent >= 0 && accent <= 31 ? accent : 11);
     demo_ = !strcmp(s.get("demo", "off"), "on");
     engine_.set_config(config, now_ms);
   }
@@ -167,7 +176,9 @@ class Compass {
     } else if (seen.heading) {
       engine_.set_heading(seen.degrees, true);
       const int moved = saved_ < 0 ? 360 : rose::turn(saved_, seen.degrees);
-      if ((moved >= 3 || moved <= -3) && now_ms - saved_at_ > 60000) {
+      /* The first heading at once, then at most once a minute (the head
+       * unit's clock can be under a minute old when the car starts). */
+      if ((moved >= 3 || moved <= -3) && (!saved_once_ || now_ms - saved_at_ > 60000)) {
         /* The head unit's disk can take seconds: the heartbeat is kept up. */
         nbt::app::Lifecycle::Beat beat(*lifecycle_);
         char path[300], text[16];
@@ -176,6 +187,7 @@ class Compass {
         write_file(path, text);
         saved_ = seen.degrees;
         saved_at_ = now_ms;
+        saved_once_ = true;
       }
     }
     engine_.tick(now_ms);
@@ -239,7 +251,7 @@ class Compass {
   nbt::app::Lifecycle* lifecycle_;
   cluster::Engine engine_;
   MostPort port_;
-  bool have_most_, demo_, memory_;
+  bool have_most_, demo_, memory_, saved_once_;
   int saved_;
   uint64_t saved_at_, reported_at_;
 };
