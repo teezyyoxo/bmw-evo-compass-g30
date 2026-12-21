@@ -26,6 +26,9 @@
 #include "nbt/ui/kit_text.hpp"
 #include "nbt/ui/window.hpp"
 #include "rose.hpp"
+#include "screen_rose.hpp"
+#include "nbt/ui/draw.hpp"
+#include "nbt/ui/renderer.hpp"
 #include "text.hpp"
 
 /* src/fonts (make text): the Chinese and Japanese characters of text/, on the
@@ -268,8 +271,8 @@ bool read_report(const nbt::app::Lifecycle& lifecycle, uint64_t now_ms, Report* 
     const int fields = sscanf(text, "%llu %23s %7s %u %u %u %d %d %u %u %u %u %u %u %419[^\n]", &stamp, r->state, r->layout,
                               &r->width, &r->height, &r->host, &r->heading, &r->live, &r->sent, &r->answered, &r->refused,
                               &r->timeouts, &r->frames, &r->yields, r->sizes);
-    if (fields < 14) continue;
-    if (stamp > now_ms + 2000 || now_ms - stamp > 12000) continue;
+    if (fields < 14 || r->heading < -1 || r->heading >= 360) continue;
+    if (stamp > now_ms || now_ms - stamp > 12000) continue;
     for (char* p = r->state; *p; ++p)
       if (*p == '_') *p = ' ';
     return true;
@@ -299,6 +302,71 @@ const char* state_text(const char* state) {
 /* The page's lines from a report, in the language shown. */
 struct Lines {
   char heading[128], cluster[160], calls[160], pictures[160], fields[2][128], status[64];
+};
+
+// LVGL retains the point arrays. Keep them alive through window.close().
+struct ScreenRose {
+  Lines* lines;
+  int heading;
+  bool live;
+  lv_point_precise_t ring[rose::kRingPoints], needle[5];
+
+  static bool stroke(lv_obj_t* screen, const lv_point_precise_t* points, unsigned count,
+                     unsigned width, uint32_t color) {
+    lv_obj_t* path = lv_line_create(screen);
+    if (!path) return false;
+    lv_obj_set_pos(path, 0, 0);
+    lv_obj_set_style_line_color(path, lv_color_hex(color), 0);
+    lv_obj_set_style_line_width(path, width, 0);
+    lv_obj_set_style_line_rounded(path, true, 0);
+    lv_line_set_points(path, points, count);
+    return true;
+  }
+
+  static int draw(void* context, const nbt::ui::DrawContext& w) {
+    namespace d = nbt::ui::draw;
+    ScreenRose& v = *static_cast<ScreenRose*>(context);
+    const int height = w.bottom - w.top;
+    const int radius = height / 2 - d::px(10);
+    if (radius < 16) return 0;
+    const int cx = w.left + height / 2, cy = w.top + height / 2;
+    const rose::Box box = {cx, cy, radius};
+    hud::Point marks[rose::kRingPoints];
+    if (!rose::ring(box, 0, marks, rose::kRingPoints)) return -1;
+    for (unsigned i = 0; i < rose::kRingPoints; ++i) {
+      v.ring[i].x = marks[i].x;
+      v.ring[i].y = marks[i].y;
+    }
+    if (!stroke(w.screen, v.ring, rose::kRingPoints, d::px(2), w.colors.muted)) return -1;
+    for (int i = 0; i < 8; ++i) {
+      const hud::Point p = compass::screen_point(radius * 96 / 100, i * 45);
+      const char* name = rose::abbreviation(i);
+      const int width = d::text_width(name, w.fonts.line);
+      if (!d::label(w.screen, name, w.fonts.line, i == 0 ? 0xff673c : w.colors.foreground,
+                    cx + p.x - width / 2, cy + p.y - d::px(9), width + d::px(3))) return -1;
+    }
+    if (compass::screen_heading(v.heading)) {
+      const int angles[] = {0, 144, 180, 216, 0};
+      const int lengths[] = {62, 36, 14, 36, 62};
+      for (int i = 0; i < 5; ++i) {
+        const hud::Point p = compass::screen_point(radius * lengths[i] / 100, v.heading + angles[i]);
+        v.needle[i].x = cx + p.x;
+        v.needle[i].y = cy + p.y;
+      }
+      if (!stroke(w.screen, v.needle, 5, d::px(4), v.live ? 0x37c2ff : w.colors.muted)) return -1;
+    }
+    const int x = w.left + height + d::px(14);
+    const Lines& l = *v.lines;
+    const char* text[] = {l.heading, l.cluster, l.calls, l.pictures, l.fields[0], l.fields[1]};
+    const int rows = l.fields[1][0] ? 6 : l.fields[0][0] ? 5 : l.pictures[0] ? 4 : l.calls[0] ? 3 : l.cluster[0] ? 2 : 1;
+    int y = cy - (rows * d::px(22) + d::px(8)) / 2;
+    for (int i = 0; i < rows; ++i) {
+      if (*text[i] && !d::label(w.screen, text[i], i ? w.fonts.line : w.fonts.item,
+                               i ? w.colors.muted : w.colors.foreground, x, y, w.right - x)) return -1;
+      y += d::px(i ? 22 : 30);
+    }
+    return 0;
+  }
 };
 
 void fill_lines(const Report* r, bool service_missing, Lines* out) {
@@ -412,6 +480,10 @@ int main(int argc, char** argv) {
 
   nbt::ui::Page page;
   Lines lines;
+  ScreenRose dial = {};
+  dial.heading = -1;
+  dial.lines = &lines;
+  nbt::ui::Custom custom = {&ScreenRose::draw, NULL, &dial, 1};
   fill_lines(NULL, false, &lines);
   Report latest;
   memset(&latest, 0, sizeof(latest));
@@ -441,17 +513,19 @@ int main(int argc, char** argv) {
         latest_at = now;
       }
       const bool have = latest_at && now - latest_at < 4000;
-      fill_lines(have ? &latest : NULL, !have && now - started_at > 12000, &lines);
+      Lines next;
+      fill_lines(have ? &latest : NULL, !have && now - started_at > 12000, &next);
+      const int heading = have ? latest.heading : -1;
+      const bool live = have && latest.live;
+      if (heading != dial.heading || live != dial.live || memcmp(&lines, &next, sizeof(lines))) ++custom.key;
+      lines = next;
+      dial.heading = heading;
+      dial.live = live;
     }
     page = nbt::ui::Page();
     page.title = compass::tr(compass::T_TITLE);
     page.status = compass::tr(own ? compass::T_ROLE_SCREEN : compass::T_ROLE_SERVICE);
-    page.add_line(lines.heading);
-    if (lines.cluster[0]) page.add_line(lines.cluster);
-    if (lines.calls[0]) page.add_line(lines.calls);
-    if (lines.pictures[0]) page.add_line(lines.pictures);
-    for (int i = 0; i < 2; ++i)
-      if (lines.fields[i][0]) page.add_line(lines.fields[i]);
+    page.custom = &custom;
     page.hint = nbt::ui::kit::word(nbt::ui::kit::K_HOLD_BACK_HINT);
 
     bool changed = false;

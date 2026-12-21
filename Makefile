@@ -17,16 +17,16 @@
 #   format, clean
 SHELL := /bin/bash
 
-# The application's id, as in release/package.args.
+# Build artifact stem. The separate installation ID lives in release/package.args.
 APP := compass
-# The form the package carries: module, guest or native (README, "The form").
+# The form the package carries: module, guest or native (see release/package.args).
 FORM ?= native
 
 BUILD_DIR ?= build
 OBJ_DIR := $(BUILD_DIR)/obj
 
-APP_VERSION ?= 0.5.1
-APP_SEQ ?= 5001
+APP_VERSION ?= $(strip $(shell cat VERSION))
+APP_SEQ ?= 1000
 APP_KEY ?=
 # Sibling NBTFoundry checkouts; override as needed. The SDK is built into
 # $(BUILD_DIR)/sdk; the manager is only needed for packaging.

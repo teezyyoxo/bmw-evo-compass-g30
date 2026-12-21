@@ -186,9 +186,9 @@ class PackageTest(unittest.TestCase):
                             f"PACKAGE_INPUT={binary}", f"APP_KEY={key}", f"NBT_MGR_DIR={MGR_DIR}",
                             f"NBT_SDK_DIR={SDK_DIR}", "APP_VERSION=0.1.0", "APP_SEQ=1000"],
                            check=True, capture_output=True)
-            out = subprocess.run([str(verify), str(tmp / "compass-0.1.0.nbt"), str(public), "compass",
+            out = subprocess.run([str(verify), str(tmp / "compass-0.1.0.nbt"), str(public), "tg-compass",
                                   "nbt_6.5_armv7"], check=True, capture_output=True, text=True).stdout
-            self.assertIn("app=compass\n", out)
+            self.assertIn("app=tg-compass\n", out)
             self.assertIn("bridge=1.10\n", out)
             self.assertIn("bridge-uses=show,controller\n", out)
             self.assertIn("bridge-optional=status,live-settings,gamepad,touch,service,most\n", out)

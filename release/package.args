@@ -5,7 +5,7 @@
 # Manager itself: it reads the MOST bridge's socket, which a module cannot.
 # Capabilities and limits: NBTFoundry/manager, docs/app-bridge.md.
 --app
-compass
+tg-compass
 --compat
 nbt_6.5_armv7
 --bridge
@@ -50,12 +50,12 @@ debug_log|Debug log|off|off,on
 --icon
 release/icon.png
 --name
-Compass
+Compass Dev
 # What the phone app shows before an install.
 --property
 Licence|MPL-2.0; fonts OFL-1.1
 --text
-A compass on the instrument cluster, from the car's own heading.
+A north-up compass on the center display, with an optional cluster view.
 --text=
 --text
-Draws on the cluster's navigation field over MOST; gives way to the car's navigation.
+On compatible clusters the compass yields to navigation.
