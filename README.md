@@ -14,6 +14,7 @@
 
 <p align="center">
   <a href="#reading-the-dial">Reading the dial</a> &nbsp;·&nbsp;
+  <a href="#screenshots">Screenshots</a> &nbsp;·&nbsp;
   <a href="#build">Build</a> &nbsp;·&nbsp;
   <a href="#roadmap">Roadmap</a> &nbsp;·&nbsp;
   <a href="CHANGELOG.md">Changelog</a>
@@ -22,15 +23,49 @@
 > [!IMPORTANT]
 > **Developer preview.** This fork uses [`tg-compass`](release/package.args) and appears as **Compass Dev**. No signed build has been published. Modifying the head unit can disable it and require professional recovery. Read the [disclaimer](DISCLAIMER.md) before testing. Use the controls only while parked.
 
+## Screenshots
+
+The **Boeing EXPANDED** scale now spans 998 pixels on the 1440 × 540 display. Compare the same simulated heading below. The 130° sector, center reference and aircraft symbol stay fixed. The controller hints now sit in the middle of the footer.
+
+**Boeing EXPANDED · 0.1.2 · 998 px**
+
+![Wide Boeing arc at 355 degrees with centered controller hints](docs/boeing.png)
+
+**Boeing EXPANDED · 0.1.1 · 502 px**
+
+![Previous narrow arc at 355 degrees with left-aligned hints](docs/boeing-0.1.1.png)
+
+**Dial**
+
+![North-up dial with the Dart needle just left of north](docs/dial.png)
+
+**Horizontal**
+
+![Heading tape crossing north below the fixed marker](docs/horizontal.png)
+
+**Airbus ROSE**
+
+![Full compass rose around the aircraft reference](docs/rose.png)
+
+**Airbus ARC**
+
+![Forward arc with dashed guide rings](docs/arc.png)
+
+[Display settings](docs/settings.png) · [All eight needles](docs/needles.png) · [Heading details](docs/details.png) · [Credits](docs/about.png)
+
 ## Reading the dial
 
-Turn the iDrive wheel to switch styles. **Dial** keeps north at the top. **Horizontal** moves a 120° scale under a fixed center mark. **Airbus ROSE**, **Airbus ARC** and **Boeing EXPANDED** keep the car pointing up while the scale turns. Read the aviation scales in tens of degrees, with 36 at north. Boeing EXPANDED uses a wide 130° arc centered on the dashed reference. The inner arcs are guides only. All five views use the same vehicle heading.
+Turn the iDrive controller to switch styles. All five use the same heading. These examples show **355°**, five degrees west of north.
 
-![Dial at 355 degrees](docs/dial.png)
-![Horizontal heading tape crossing north](docs/horizontal.png)
-![Airbus-inspired full rose](docs/rose.png)
-![Airbus-inspired arc](docs/arc.png)
-![Boeing-inspired expanded view](docs/boeing.png)
+| Style | How to read it |
+| --- | --- |
+| [Dial](docs/dial.png) | North stays at the top. The needle turns around the center pin. |
+| [Horizontal](docs/horizontal.png) | A 120° tape moves under a fixed center marker. |
+| [Airbus ROSE](docs/rose.png) | A full circle turns around the aircraft symbol. |
+| [Airbus ARC](docs/arc.png) | The upper arc shows the sector ahead of the car. |
+| [Boeing EXPANDED](docs/boeing.png) | The dashed reference bisects the 130° sector. |
+
+The aviation scales label tens of degrees, so **36** means north. The inner arcs are visual guides.
 
 ### Controls
 
@@ -54,7 +89,7 @@ Turn the iDrive wheel to switch styles. **Dial** keeps north at the top. **Horiz
 ![Separate details page](docs/details.png)
 ![About the original and G30 versions](docs/about.png)
 
-All pictures above are desktop previews with synthetic input at 1440 × 540.
+The individual screens use simulated input at 1440 × 540. The needle comparison combines eight dial crops.
 
 ## Center screen and cluster
 
@@ -75,7 +110,8 @@ For the head unit, run `make -C ../sdk toolchain` once, then `make native native
 
 ## Roadmap
 
-- [x] Draw an eight-direction compass on the center screen.
+- [x] Show five compass styles with centered controls.
+- [x] Check the expanded arc through north with simulated headings.
 - [ ] Verify contrast, label spacing and the saved-heading state at 1440 × 540.
 - [ ] Check cluster handoff when factory navigation starts and stops.
 

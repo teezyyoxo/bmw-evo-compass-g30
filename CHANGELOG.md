@@ -5,8 +5,15 @@ This fork tracks its own [VERSION](VERSION). The development packages use [`tg-c
 
 ## 0.1.2 · December 22, 2026
 
-- Center controller hints in the footer.
-- Widen the Boeing EXPANDED scale and its three guides while keeping the center reference and 130° sector fixed.
+- Widened the Boeing EXPANDED scale from [502 pixels](docs/boeing-0.1.1.png) to [998 pixels](docs/boeing.png) on the 1440 × 540 display. The three guides widened with it. The scale still covers 130°.
+- Kept the heading marker centered and aligned the ticks at fractional headings, including the transition through north.
+- Centered the control hints in all five styles, [settings](docs/settings.png), [details](docs/details.png) and [About](docs/about.png).
+
+![Wide Boeing arc at 355 degrees with centered controller hints](docs/boeing.png)
+
+[View all screenshots](README.md#screenshots) · Developer preview 0.1.2 · Sequence 1002
+
+Desktop simulation. In-car testing is pending.
 
 ## 0.1.1 · December 22, 2026
 
