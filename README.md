@@ -25,15 +25,11 @@
 
 ## Screenshots
 
-The **Boeing EXPANDED** scale now spans 998 pixels on the 1440 × 540 display. Compare the same simulated heading below. The 130° sector, center reference and aircraft symbol stay fixed. The controller hints now sit in the middle of the footer.
+Turn the iDrive controller to choose one of five styles. The screenshots show the same simulated heading of **355°**, five degrees west of north.
 
-**Boeing EXPANDED · 0.1.2 · 998 px**
+**Boeing EXPANDED**
 
 ![Wide Boeing arc at 355 degrees with centered controller hints](docs/boeing.png)
-
-**Boeing EXPANDED · 0.1.1 · 502 px**
-
-![Previous narrow arc at 355 degrees with left-aligned hints](docs/boeing-0.1.1.png)
 
 **Dial**
 
@@ -55,7 +51,7 @@ The **Boeing EXPANDED** scale now spans 998 pixels on the 1440 × 540 display. C
 
 ## Reading the dial
 
-Turn the iDrive controller to switch styles. All five use the same heading. These examples show **355°**, five degrees west of north.
+The controller hints sit in the center of the footer in all five styles.
 
 | Style | How to read it |
 | --- | --- |
