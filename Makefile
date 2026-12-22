@@ -26,7 +26,7 @@ BUILD_DIR ?= build
 OBJ_DIR := $(BUILD_DIR)/obj
 
 APP_VERSION ?= $(strip $(shell cat VERSION))
-APP_SEQ ?= 1001
+APP_SEQ ?= 1002
 APP_KEY ?=
 # Sibling NBTFoundry checkouts; override as needed. The SDK is built into
 # $(BUILD_DIR)/sdk; the manager is only needed for packaging.
@@ -47,10 +47,11 @@ endif
 # --- Our sources. An upstream project goes in third_party/ as a submodule,
 # unmodified, compiled from its own source list with -w. ---
 APP_SRC := src/main.cpp src/cluster.cpp src/dial.cpp src/hudterm.cpp src/most_port.cpp src/rose.cpp src/text.cpp
+APP_SRC += $(BUILD_DIR)/compass_renderer.cpp
 # The screen's Chinese and Japanese characters (make text): generated C data.
 FONT_SRC := $(sort $(wildcard src/fonts/*.c))
 # The SDK's UI kit draws the screens in NBT Manager's look (docs/ui.md).
-APP_INC := $(NBT_SDK_INC) $(NBT_SDK_UI_INC) -Isrc
+APP_INC := $(NBT_SDK_INC) $(NBT_SDK_UI_INC) -Isrc -I$(NBT_SDK_ROOT)/ui
 APP_CXXFLAGS := -std=c++11 -O2 -Wall -Wextra -Werror -fno-exceptions -fno-rtti $(CXXFLAGS)
 ASAN_FLAGS := -O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer
 objs = $(patsubst %.cpp,$(OBJ_DIR)/$(1)/%.o,$(2))
@@ -71,6 +72,11 @@ PHONY_TEXT := text glyphs
 	notice notice-check clean
 
 all: host test
+
+# Link our renderer before the SDK archive, without editing the shared SDK.
+$(BUILD_DIR)/compass_renderer.cpp: $(NBT_SDK_ROOT)/ui/renderer.cpp tools/center_hint.py
+	@mkdir -p $(@D)
+	$(PYTHON) tools/center_hint.py $< $@
 
 # --- Host (Linux, X11) ---
 $(OBJ_DIR)/host/%.o: %.cpp $(call stamp,host)

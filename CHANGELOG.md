@@ -3,6 +3,10 @@
 
 This fork tracks its own [VERSION](VERSION). The development packages use [`tg-compass`](release/package.args) to keep catalog installations separate.
 
+## 0.1.2 · December 22, 2026
+
+- Center controller hints in the footer.
+
 ## 0.1.1 · December 22, 2026
 
 - Added Horizontal, Airbus ROSE, Airbus ARC and Boeing EXPANDED alongside the north-up dial.
