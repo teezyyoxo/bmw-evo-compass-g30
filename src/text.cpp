@@ -6,7 +6,7 @@
 namespace compass {
 namespace {
 
-const char* const kRows[23 * 7] = {
+const char* const kRows[41 * 7] = {
     "Compass", "Compass", "Compass", "Compass", "Compass", "\346\214\207\345\215\227\351\222\210", "Compass",  // title
     "service", "service", "service", "service", "service", "\345\220\216\345\217\260\346\234\215\345\212\241", "service",  // role_service
     "this screen", "this screen", "this screen", "this screen", "this screen", "\346\234\254\351\241\265\351\235\242", "this screen",  // role_screen
@@ -30,10 +30,28 @@ const char* const kRows[23 * 7] = {
     "the navigation draws, waiting", "the navigation draws, waiting", "the navigation draws, waiting", "the navigation draws, waiting", "the navigation draws, waiting", "\345\257\274\350\210\252\346\255\243\345\234\250\347\273\230\345\210\266\357\274\214\347\255\211\345\276\205\344\270\255", "the navigation draws, waiting",  // st_yielding
     "not answering, waiting", "not answering, waiting", "not answering, waiting", "not answering, waiting", "not answering, waiting", "\346\227\240\345\272\224\347\255\224\357\274\214\347\255\211\345\276\205\344\270\255", "not answering, waiting",  // st_silent
     "drawing", "drawing", "drawing", "drawing", "drawing", "\346\255\243\345\234\250\346\230\276\347\244\272", "drawing",  // st_drawing
+    "Compass details", "Compass details", "Compass details", "Compass details", "Compass details", "\344\273\252\350\241\250\346\212\245\345\221\212", "Compass details",  // details
+    "Turn for style   \302\267   Press for details   \302\267   OPTION settings   \302\267   Hold BACK to close", "Turn for style   \302\267   Press for details   \302\267   OPTION settings   \302\267   Hold BACK to close", "Turn for style   \302\267   Press for details   \302\267   OPTION settings   \302\267   Hold BACK to close", "Turn for style   \302\267   Press for details   \302\267   OPTION settings   \302\267   Hold BACK to close", "Turn for style   \302\267   Press for details   \302\267   OPTION settings   \302\267   Hold BACK to close", "\346\214\211\344\270\213\346\230\276\347\244\272\346\212\245\345\221\212     \302\267     \351\225\277\346\214\211 BACK \345\205\263\351\227\255", "Turn for style   \302\267   Press for details   \302\267   OPTION settings   \302\267   Hold BACK to close",  // dial_hint
+    "BACK to compass     \302\267     Hold BACK to close", "BACK to compass     \302\267     Hold BACK to close", "BACK to compass     \302\267     Hold BACK to close", "BACK to compass     \302\267     Hold BACK to close", "BACK to compass     \302\267     Hold BACK to close", "BACK \350\277\224\345\233\236\346\214\207\345\215\227\351\222\210     \302\267     \351\225\277\346\214\211 BACK \345\205\263\351\227\255", "BACK to compass     \302\267     Hold BACK to close",  // details_hint
+    "Last known", "Last known", "Last known", "Last known", "Last known", "\344\270\212\346\254\241\350\256\260\345\275\225", "Last known",  // saved
+    "Demo", "Demo", "Demo", "Demo", "Demo", "Demo", "Demo",  // demo
+    "Display settings", "Display settings", "Display settings", "Display settings", "Display settings", "Display settings", "Display settings",  // settings
+    "Compass style", "Compass style", "Compass style", "Compass style", "Compass style", "Compass style", "Compass style",  // style
+    "Accent color", "Accent color", "Accent color", "Accent color", "Accent color", "Accent color", "Accent color",  // color
+    "Motion", "Motion", "Motion", "Motion", "Motion", "Motion", "Motion",  // motion
+    "Smooth", "Smooth", "Smooth", "Smooth", "Smooth", "Smooth", "Smooth",  // smooth
+    "Direct", "Direct", "Direct", "Direct", "Direct", "Direct", "Direct",  // direct
+    "Done", "Done", "Done", "Done", "Done", "Done", "Done",  // done
+    "Press to change   \302\267   BACK to return   \302\267   Hold BACK to close", "Press to change   \302\267   BACK to return   \302\267   Hold BACK to close", "Press to change   \302\267   BACK to return   \302\267   Hold BACK to close", "Press to change   \302\267   BACK to return   \302\267   Hold BACK to close", "Press to change   \302\267   BACK to return   \302\267   Hold BACK to close", "Press to change   \302\267   BACK to return   \302\267   Hold BACK to close", "Press to change   \302\267   BACK to return   \302\267   Hold BACK to close",  // menu_hint
+    "Dial needle", "Dial needle", "Dial needle", "Dial needle", "Dial needle", "Dial needle", "Dial needle",  // needle
+    "About", "About", "About", "About", "About", "About", "About",  // about
+    "G30 modifications", "G30 modifications", "G30 modifications", "G30 modifications", "G30 modifications", "G30 modifications", "G30 modifications",  // mods
+    "Original Compass by beyondblog", "Original Compass by beyondblog", "Original Compass by beyondblog", "Original Compass by beyondblog", "Original Compass by beyondblog", "Original Compass by beyondblog", "Original Compass by beyondblog",  // original
+    "BACK to settings     \302\267     Hold BACK to close", "BACK to settings     \302\267     Hold BACK to close", "BACK to settings     \302\267     Hold BACK to close", "BACK to settings     \302\267     Hold BACK to close", "BACK to settings     \302\267     Hold BACK to close", "BACK to settings     \302\267     Hold BACK to close", "BACK to settings     \302\267     Hold BACK to close",  // about_hint
 };
 
 }  // namespace
 
-const ::nbt::ui::Catalog kTexts = {kRows, 23u};
+const ::nbt::ui::Catalog kTexts = {kRows, 41u};
 
 }  // namespace compass

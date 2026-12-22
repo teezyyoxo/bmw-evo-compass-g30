@@ -11,4 +11,60 @@ int main() {
   assert(ne.x == -ne.y && ne.x >= 70 && ne.x <= 71);
   assert(!compass::screen_heading(-1) && !compass::screen_heading(360));
   for (int i=0;i<360;++i) assert(compass::screen_heading(i));
+
+  compass::Motion m;
+  assert(m.position(0) == -1);
+  for (int i = 0; i < 360; ++i) {
+    const int next = rose::wrap(i + 2);
+    m.follow(i, false, 0);
+    m.follow(next, true, 10);
+    assert(m.position(70) == rose::wrap(i + 1) * 100);
+    assert(m.position(130) == next * 100);
+    m.follow(i, true, 150);
+    assert(m.position(210) == rose::wrap(i + 1) * 100);
+    assert(m.position(270) == i * 100);
+  }
+  m.follow(359, false, 1);
+  m.follow(1, true, 10);
+  assert(m.position(70) == 0);
+  m.follow(15, true, 70);
+  assert(m.position(70) == 0);
+  assert(m.position(190) == 1500);
+  m.follow(200, true, 200);
+  assert(m.position(200) == 20000);
+  m.follow(-1, true, 300);
+  assert(m.position(300) == -1);
+  assert(compass::tape_offset(0, 35950) == 50);
+  assert(compass::tape_offset(355, 150) == -650);
+  compass::Preferences prefs = {};
+  prefs.change(0, -1);
+  assert(prefs.view == compass::kExpanded);
+  prefs.change(0, 1);
+  prefs.change(1, -1);
+  prefs.change(2, 1);
+  assert(prefs.view == compass::kDial && prefs.color == 4 && prefs.motion == 1 && prefs.valid());
+  prefs.change(3, -1);
+  assert(prefs.pointer == compass::kNeedles - 1);
+  for (int i = 0; i < compass::kNeedles; ++i) {
+    prefs.change(3, 1);
+    assert(prefs.pointer == i && prefs.valid());
+    const compass::Needle& shape = compass::needle(i);
+    assert(shape.front >= 2 && shape.front <= 12 && shape.back <= 8);
+    for (int a = 0; a < 36000; a += 25) {
+      const compass::Rotation turn(a), other((a + 18000) % 36000);
+      const hud::Point hub = turn.offset({0,0}, 187);
+      assert(hub.x == 0 && hub.y == 0);
+      for (int j = 0; j < shape.front + shape.back; ++j) {
+        const hud::Point v = j < shape.front ? shape.head[j] : shape.tail[j - shape.front];
+        const hud::Point p = turn.offset(v, 187), q = other.offset(v, 187);
+        assert(p.x == -q.x && p.y == -q.y);
+        assert(p.x * p.x + p.y * p.y < 120 * 120);
+      }
+    }
+  }
+  prefs.pointer = compass::kNeedles;
+  assert(!prefs.valid());
+  prefs.pointer = 0;
+  prefs.view = 9;
+  assert(!prefs.valid());
 }

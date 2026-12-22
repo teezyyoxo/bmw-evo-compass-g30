@@ -53,9 +53,13 @@ release/icon.png
 Compass Dev
 # What the phone app shows before an install.
 --property
+G30 modifications|@teezyyoxo
+--property
+Original Compass|beyondblog
+--property
 Licence|MPL-2.0; fonts OFL-1.1
 --text
-A north-up compass on the center display, with an optional cluster view.
+Five center display styles with eight dial needles, accent colors and optional smooth motion.
 --text=
 --text
 On compatible clusters the compass yields to navigation.

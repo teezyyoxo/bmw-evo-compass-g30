@@ -31,6 +31,24 @@ enum TextId {
   T_ST_YIELDING,  // at most 100 bytes
   T_ST_SILENT,  // at most 100 bytes
   T_ST_DRAWING,  // at most 100 bytes
+  T_DETAILS,  // at most 100 bytes
+  T_DIAL_HINT,  // at most 100 bytes
+  T_DETAILS_HINT,  // at most 100 bytes
+  T_SAVED,  // at most 100 bytes
+  T_DEMO,  // at most 100 bytes
+  T_SETTINGS,  // at most 100 bytes
+  T_STYLE,  // at most 100 bytes
+  T_COLOR,  // at most 100 bytes
+  T_MOTION,  // at most 100 bytes
+  T_SMOOTH,  // at most 100 bytes
+  T_DIRECT,  // at most 100 bytes
+  T_DONE,  // at most 100 bytes
+  T_MENU_HINT,  // at most 100 bytes
+  T_NEEDLE,  // at most 100 bytes
+  T_ABOUT,  // at most 100 bytes
+  T_MODS,  // at most 100 bytes
+  T_ORIGINAL,  // at most 100 bytes
+  T_ABOUT_HINT,  // at most 100 bytes
   kTextCount
 };
 

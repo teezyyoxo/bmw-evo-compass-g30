@@ -3,7 +3,16 @@
 
 This fork tracks its own [VERSION](VERSION). The development packages use [`tg-compass`](release/package.args) to keep catalog installations separate.
 
-## 0.1.0 · Unreleased
+## 0.1.1 · December 22, 2026
+
+- Added Horizontal, Airbus ROSE, Airbus ARC and Boeing EXPANDED alongside the north-up dial.
+- Rebalanced the default arrow around a fixed pin. Added eight needle designs, five accent options, smooth and direct motion, and saved preferences.
+- Moved technical information to a separate page. Added original and G30 credits to About and the package info.
+- Refresh changed in-memory heading reports at intervals of at least 33 ms. Keep the disk fallback at five seconds and use a separate Dev report path.
+
+Developer package sequence 1001. Screen and controller tests used simulated input. Cluster behavior on the G30 is still unverified.
+
+## 0.1.0 · December 21, 2026
 
 Development started December 21, 2026. Hardware validation is pending.
 

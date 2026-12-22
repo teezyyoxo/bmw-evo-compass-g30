@@ -144,6 +144,51 @@ class UserLaunchTest(unittest.TestCase):
         self.assertIsNone(app.proc.poll())
         self.assertEqual(app.stop(), 0, app.seen[-20:])
 
+    def test_dial_and_details_on_the_controller(self):
+        app = self.start()
+        self.controller.send(controller_state(1))
+        self.controller.send(controller_state(2, keys=1))  # PUSH
+        self.controller.send(controller_state(3))
+        app.wait(r"screen: details")
+        self.controller.send(controller_state(4, BACK))
+        self.controller.send(controller_state(5))
+        app.wait(r"screen: compass")
+        for seq, name in enumerate(("Horizontal", "Airbus ROSE", "Airbus ARC", "Boeing EXPANDED", "Dial"), 6):
+            self.controller.send(controller_state(seq, rotation=seq - 5))
+            app.wait("view: " + name)
+        self.controller.send(controller_state(11, rotation=4))
+        app.wait("view: Boeing EXPANDED")
+        self.assertEqual(app.stop(), 0, app.seen[-20:])
+
+    def test_display_menu_survives_a_restart(self):
+        app = self.start()
+        self.controller.send(controller_state(1))
+        self.controller.send(controller_state(2, 8))  # OPTION
+        self.controller.send(controller_state(3))
+        app.wait("settings: open")
+        time.sleep(0.15)
+        for i, expected in enumerate(("Horizontal, Original, smooth", "Horizontal, Ice blue, smooth",
+                                      "Horizontal, Ice blue, direct, Dart", "Horizontal, Ice blue, direct, Diamond")):
+            seq = 4 + i * 3
+            self.controller.send(controller_state(seq, rotation=i))
+            self.controller.send(controller_state(seq + 1, 1, i))
+            self.controller.send(controller_state(seq + 2, rotation=i))
+            app.wait("display: " + expected, timeout=3)
+        self.controller.send(controller_state(16, rotation=4))
+        self.controller.send(controller_state(17, 1, 4))
+        self.controller.send(controller_state(18, rotation=4))
+        app.wait("about: open", timeout=3)
+        self.controller.send(controller_state(19, BACK, 4))
+        self.controller.send(controller_state(20, rotation=4))
+        app.wait("about: closed", timeout=3)
+        self.controller.send(controller_state(21, BACK, 4))
+        self.controller.send(controller_state(22, rotation=4))
+        app.wait("settings: closed")
+        self.assertEqual(app.stop(), 0)
+        again = self.start()
+        again.wait("view: Horizontal, Ice blue, direct, Diamond", timeout=3)
+        self.assertEqual(again.stop(), 0)
+
     def test_a_long_back_hold_quits(self):
         app = self.start()
         self.controller.send(controller_state(1))  # keys count once all were seen up

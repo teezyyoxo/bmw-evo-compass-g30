@@ -27,6 +27,7 @@
 #include "nbt/ui/window.hpp"
 #include "rose.hpp"
 #include "screen_rose.hpp"
+#include "instruments.hpp"
 #include "nbt/ui/draw.hpp"
 #include "nbt/ui/renderer.hpp"
 #include "text.hpp"
@@ -94,7 +95,7 @@ bool read_file(const char* path, char* text, size_t size, time_t* written) {
 void report_path(const nbt::app::Lifecycle& lifecycle, bool memory, char* out, size_t size) {
 #ifdef __QNXNTO__
   if (memory) {
-    snprintf(out, size, "/dev/shmem/nbt-compass-report");
+    snprintf(out, size, "/dev/shmem/tg-compass-report");
     return;
   }
 #else
@@ -125,7 +126,9 @@ class Compass {
         saved_once_(false),
         saved_(-1),
         saved_at_(0),
-        reported_at_(0) {}
+        reported_at_(0),
+        published_(-1),
+        published_live_(false) {}
 
   void start(nbt::app::Lifecycle* lifecycle, uint64_t now_ms) {
     lifecycle_ = lifecycle;
@@ -218,10 +221,15 @@ class Compass {
     engine_.sizes_text(r->sizes, sizeof(r->sizes));
   }
 
-  /* The service's report for the screen, once a second (in the data folder:
-   * every 5 s, with the heartbeat kept up). */
+  // Publish changes promptly in shared memory. Unchanged headings still have
+  // a one-second heartbeat. Never increase the disk fallback's write rate.
   void publish(uint64_t now_ms) {
-    if (reported_at_ && now_ms - reported_at_ < (memory_ ? 1000u : 5000u)) return;
+    const int current = engine_.has_heading() ? engine_.heading() : -1;
+    const bool changed = current != published_ || engine_.heading_live() != published_live_;
+    const unsigned interval = memory_ ? (changed ? 33u : 1000u) : 5000u;
+    if (reported_at_ && now_ms - reported_at_ < interval) return;
+    published_ = current;
+    published_live_ = engine_.heading_live();
     reported_at_ = now_ms;
     Report r;
     report(&r);
@@ -257,12 +265,15 @@ class Compass {
   bool have_most_, demo_, memory_, saved_once_;
   int saved_;
   uint64_t saved_at_, reported_at_;
+  int published_;
+  bool published_live_;
 };
 
 /* The service's latest report; false when there is none or it is older
  * than 12 s (the service is not running, or is held up). */
-bool read_report(const nbt::app::Lifecycle& lifecycle, uint64_t now_ms, Report* r) {
+bool read_report(const nbt::app::Lifecycle& lifecycle, uint64_t now_ms, Report* r, bool disk_due) {
   for (int memory = 1; memory >= 0; --memory) {
+    if (!memory && !disk_due) break;
     char path[300], text[700];
     report_path(lifecycle, memory != 0, path, sizeof(path));
     if (!read_file(path, text, sizeof(text), NULL)) continue;
@@ -305,23 +316,12 @@ struct Lines {
 };
 
 // LVGL retains the point arrays. Keep them alive through window.close().
-struct ScreenRose {
+struct ScreenRose : compass::Instruments {
+  int position;
   Lines* lines;
   int heading;
-  bool live;
-  lv_point_precise_t ring[rose::kRingPoints], needle[5];
-
-  static bool stroke(lv_obj_t* screen, const lv_point_precise_t* points, unsigned count,
-                     unsigned width, uint32_t color) {
-    lv_obj_t* path = lv_line_create(screen);
-    if (!path) return false;
-    lv_obj_set_pos(path, 0, 0);
-    lv_obj_set_style_line_color(path, lv_color_hex(color), 0);
-    lv_obj_set_style_line_width(path, width, 0);
-    lv_obj_set_style_line_rounded(path, true, 0);
-    lv_line_set_points(path, points, count);
-    return true;
-  }
+  bool live, demo, details, about;
+  lv_point_precise_t ring[rose::kRingPoints];
 
   static int draw(void* context, const nbt::ui::DrawContext& w) {
     namespace d = nbt::ui::draw;
@@ -329,7 +329,40 @@ struct ScreenRose {
     const int height = w.bottom - w.top;
     const int radius = height / 2 - d::px(10);
     if (radius < 16) return 0;
-    const int cx = w.left + height / 2, cy = w.top + height / 2;
+    const int cy = w.top + height / 2;
+    const Lines& l = *v.lines;
+    if (v.about) {
+      const int x = (w.left + w.right) / 2;
+      return label(w, "Compass Dev", w.fonts.title, w.colors.foreground, x, cy - d::px(48)) &&
+             label(w, compass::tr(compass::T_MODS), w.fonts.line, w.colors.muted, x, cy - d::px(12)) &&
+             label(w, "@teezyyoxo", w.fonts.item, v.prefs.accent(0x37c2ff), x, cy + d::px(8)) &&
+             label(w, compass::tr(compass::T_ORIGINAL), w.fonts.line, w.colors.foreground, x, cy + d::px(47)) ? 0 : -1;
+    }
+    if (v.details) {
+      const int x = w.left + d::px(10);
+      const char* text[] = {l.heading, l.cluster, l.calls, l.pictures, l.fields[0], l.fields[1]};
+      const int rows = l.fields[1][0] ? 6 : l.fields[0][0] ? 5 : l.pictures[0] ? 4 : l.calls[0] ? 3 : l.cluster[0] ? 2 : 1;
+      int y = cy - (rows * d::px(22) + d::px(8)) / 2;
+      for (int i = 0; i < rows; ++i) {
+        if (*text[i] && !d::label(w.screen, text[i], i ? w.fonts.line : w.fonts.item,
+                                 i ? w.colors.muted : w.colors.foreground, x, y, w.right - x)) return -1;
+        y += d::px(i ? 22 : 30);
+      }
+      return 0;
+    }
+
+    const bool active = v.live || v.demo;
+    const bool valid = compass::screen_heading(v.heading);
+    if (valid && v.prefs.view == compass::kTape) return v.tape(w, v.position, active);
+    if (valid && v.prefs.view >= compass::kRose) return v.nav(w, v.prefs.view, v.position, active);
+    if (!valid && v.prefs.view != compass::kDial) {
+      return d::paragraph(w.screen, l.heading, w.fonts.item, w.colors.muted,
+                          w.left, cy - d::px(12), w.right - w.left, 2) ? 0 : -1;
+    }
+    const int gap = d::px(32);
+    const int column = d::text_width("888", w.fonts.code) + d::px(24);
+    const int free_space = w.right - w.left - height - gap - column;
+    const int cx = w.left + height / 2 + (free_space > 0 ? free_space / 2 : 0);
     const rose::Box box = {cx, cy, radius};
     hud::Point marks[rose::kRingPoints];
     if (!rose::ring(box, 0, marks, rose::kRingPoints)) return -1;
@@ -337,7 +370,7 @@ struct ScreenRose {
       v.ring[i].x = marks[i].x;
       v.ring[i].y = marks[i].y;
     }
-    if (!stroke(w.screen, v.ring, rose::kRingPoints, d::px(2), w.colors.muted)) return -1;
+    if (!path(w.screen, v.ring, rose::kRingPoints, d::px(2), w.colors.muted)) return -1;
     for (int i = 0; i < 8; ++i) {
       const hud::Point p = compass::screen_point(radius * 96 / 100, i * 45);
       const char* name = rose::abbreviation(i);
@@ -345,26 +378,26 @@ struct ScreenRose {
       if (!d::label(w.screen, name, w.fonts.line, i == 0 ? 0xff673c : w.colors.foreground,
                     cx + p.x - width / 2, cy + p.y - d::px(9), width + d::px(3))) return -1;
     }
-    if (compass::screen_heading(v.heading)) {
-      const int angles[] = {0, 144, 180, 216, 0};
-      const int lengths[] = {62, 36, 14, 36, 62};
-      for (int i = 0; i < 5; ++i) {
-        const hud::Point p = compass::screen_point(radius * lengths[i] / 100, v.heading + angles[i]);
-        v.needle[i].x = cx + p.x;
-        v.needle[i].y = cy + p.y;
-      }
-      if (!stroke(w.screen, v.needle, 5, d::px(4), v.live ? 0x37c2ff : w.colors.muted)) return -1;
+    if (valid && v.pointer(w, cx, cy, radius, v.position, active)) return -1;
+    const int x = cx + height / 2 + gap;
+    if (!valid) {
+      return d::paragraph(w.screen, l.heading, w.fonts.item, w.colors.muted,
+                          x, cy - d::px(24), w.right - x, 3) ? 0 : -1;
     }
-    const int x = w.left + height + d::px(14);
-    const Lines& l = *v.lines;
-    const char* text[] = {l.heading, l.cluster, l.calls, l.pictures, l.fields[0], l.fields[1]};
-    const int rows = l.fields[1][0] ? 6 : l.fields[0][0] ? 5 : l.pictures[0] ? 4 : l.calls[0] ? 3 : l.cluster[0] ? 2 : 1;
-    int y = cy - (rows * d::px(22) + d::px(8)) / 2;
-    for (int i = 0; i < rows; ++i) {
-      if (*text[i] && !d::label(w.screen, text[i], i ? w.fonts.line : w.fonts.item,
-                               i ? w.colors.muted : w.colors.foreground, x, y, w.right - x)) return -1;
-      y += d::px(i ? 22 : 30);
-    }
+
+    char degrees[8];
+    snprintf(degrees, sizeof(degrees), "%03d", v.heading);
+    const char* name = rose::abbreviation(rose::sector(v.heading));
+    const int digits = d::text_width(degrees, w.fonts.code);
+    const int unit = d::text_width("°", w.fonts.title);
+    const int cardinal = d::text_width(name, w.fonts.title);
+    const int mid = x + column / 2;
+    const int start = mid - (digits + unit) / 2;
+    const int top = cy - d::px(46);
+    if (!d::label(w.screen, degrees, w.fonts.code, w.colors.foreground, start, top, digits + d::px(3)) ||
+        !d::label(w.screen, "°", w.fonts.title, w.colors.foreground, start + digits, top + d::px(5), unit + d::px(3)) ||
+        !d::label(w.screen, name, w.fonts.title, active ? v.prefs.accent(0x37c2ff) : w.colors.muted,
+                  mid - cardinal / 2, cy + d::px(13), cardinal + d::px(3))) return -1;
     return 0;
   }
 };
@@ -481,8 +514,23 @@ int main(int argc, char** argv) {
   nbt::ui::Page page;
   Lines lines;
   ScreenRose dial = {};
-  dial.heading = -1;
+  dial.position = dial.heading = -1;
   dial.lines = &lines;
+  char pref_path[300], pref_text[64], header[96];
+  const bool remember = lifecycle.is_user_mode() && *lifecycle.data_dir();
+  path_in(lifecycle, "display-v1", pref_path, sizeof(pref_path));
+  compass::Preferences stored = {};
+  if (remember && read_file(pref_path, pref_text, sizeof(pref_text), NULL) &&
+      sscanf(pref_text, "%1d %1d %1d %1d", &stored.view, &stored.color, &stored.motion, &stored.pointer) == 4 &&
+      stored.valid()) dial.prefs = stored;
+  const compass::Preferences original = dial.prefs;
+  compass::Motion motion;
+  nbt::ui::ItemList<6> settings;
+  bool menu = false;
+  size_t focus = 0;
+  uint64_t disk_at = 0;
+  nbt::app::log_info("view: %s, %s, %s, %s", compass::view_name(original.view), original.palette(),
+                     original.motion ? "direct" : "smooth", compass::needle(original.pointer).name);
   nbt::ui::Custom custom = {&ScreenRose::draw, NULL, &dial, 1};
   fill_lines(NULL, false, &lines);
   Report latest;
@@ -497,18 +545,82 @@ int main(int argc, char** argv) {
         nbt::app::log_info("BACK held: closing");
         lifecycle.request_stop();
       }
+      if (dial.about) {
+        if (event.key == nbt::ui::kNavBack || event.key == nbt::ui::kNavTap ||
+            event.key == nbt::ui::kNavSelect || event.key == nbt::ui::kNavOption) {
+          dial.about = false;
+          menu = true;
+          ++custom.key;
+          nbt::app::log_info("about: closed");
+        }
+        continue;
+      }
+      if (event.key == nbt::ui::kNavOption || (!menu && event.key == nbt::ui::kNavHold)) {
+        menu = !menu;
+        focus = 0;
+        ++custom.key;
+        nbt::app::log_info("settings: %s", menu ? "open" : "closed");
+        continue;
+      }
+      if (menu) {
+        focus = page.focus;
+        if (event.key == nbt::ui::kNavBack ||
+            (action.kind == nbt::ui::Action::kChoose && action.index == 5)) {
+          menu = false;
+          nbt::app::log_info("settings: closed");
+        } else if (action.kind == nbt::ui::Action::kChoose && action.index == 4) {
+          dial.about = true;
+          menu = false;
+          focus = 4;
+          nbt::app::log_info("about: open");
+        } else if (action.kind == nbt::ui::Action::kChoose ||
+                   event.key == nbt::ui::kNavLeft || event.key == nbt::ui::kNavRight) {
+          if (action.kind == nbt::ui::Action::kChoose) focus = action.index;
+          dial.prefs.change(focus, event.key == nbt::ui::kNavLeft ? -1 : 1);
+          nbt::app::log_info("display: %s, %s, %s, %s", compass::view_name(dial.prefs.view),
+                             dial.prefs.palette(), dial.prefs.motion ? "direct" : "smooth",
+                             compass::needle(dial.prefs.pointer).name);
+        }
+        ++custom.key;
+        continue;
+      }
+      bool details = dial.details;
+      switch (event.key) {
+        case nbt::ui::kNavSelect:
+        case nbt::ui::kNavTap: details = !details; break;
+        case nbt::ui::kNavNext:
+        case nbt::ui::kNavRight:
+        case nbt::ui::kNavPrev:
+        case nbt::ui::kNavLeft:
+          if (!details) {
+            const bool next = event.key == nbt::ui::kNavNext || event.key == nbt::ui::kNavRight;
+            dial.prefs.change(0, next ? 1 : -1);
+            ++custom.key;
+            nbt::app::log_info("view: %s", compass::view_name(dial.prefs.view));
+          }
+          break;
+        case nbt::ui::kNavBack: details = false; break;
+        default: break;
+      }
+      if (details != dial.details) {
+        dial.details = details;
+        ++custom.key;
+        nbt::app::log_info("screen: %s", details ? "details" : "compass");
+      }
     }
     if (own) compass.step(now);
 
-    if (!filled_at || now - filled_at >= 500) {
+    if (!filled_at || now - filled_at >= 32) {
       filled_at = now;
       /* A report read while it is written is empty: the last one stays for
        * a few seconds. */
       Report fresh;
+      const bool disk_due = !disk_at || now - disk_at >= 500;
+      if (disk_due) disk_at = now;
       if (own) {
         compass.report(&latest);
         latest_at = now;
-      } else if (lifecycle.is_user_mode() && read_report(lifecycle, now, &fresh)) {
+      } else if (lifecycle.is_user_mode() && read_report(lifecycle, now, &fresh, disk_due)) {
         latest = fresh;
         latest_at = now;
       }
@@ -517,16 +629,52 @@ int main(int argc, char** argv) {
       fill_lines(have ? &latest : NULL, !have && now - started_at > 12000, &next);
       const int heading = have ? latest.heading : -1;
       const bool live = have && latest.live;
-      if (heading != dial.heading || live != dial.live || memcmp(&lines, &next, sizeof(lines))) ++custom.key;
+      if ((dial.details || heading < 0) && memcmp(&lines, &next, sizeof(lines))) ++custom.key;
+      if (live != dial.live) ++custom.key;
+      const bool demo = !strcmp(lifecycle.settings().get("demo", "off"), "on");
+      if (dial.demo != demo) ++custom.key;
+      dial.demo = demo;
+      motion.follow(heading, !dial.prefs.motion && ((live && dial.live) || demo), now);
       lines = next;
-      dial.heading = heading;
       dial.live = live;
     }
+    const int position = motion.position(now);
+    const int shown = position < 0 ? -1 : ((position + 50) / 100) % 360;
+    if (!dial.about && !dial.details && dial.position != position) ++custom.key;
+    dial.position = position;
+    dial.heading = shown;
     page = nbt::ui::Page();
-    page.title = compass::tr(compass::T_TITLE);
-    page.status = compass::tr(own ? compass::T_ROLE_SCREEN : compass::T_ROLE_SERVICE);
-    page.custom = &custom;
-    page.hint = nbt::ui::kit::word(nbt::ui::kit::K_HOLD_BACK_HINT);
+    if (menu) {
+      settings.clear();
+      settings.add(compass::tr(compass::T_STYLE), nbt::ui::kItemEntry, compass::view_name(dial.prefs.view));
+      settings.add(compass::tr(compass::T_COLOR), nbt::ui::kItemEntry, dial.prefs.palette());
+      settings.add(compass::tr(compass::T_MOTION), nbt::ui::kItemEntry,
+                   dial.prefs.motion ? compass::tr(compass::T_DIRECT) : compass::tr(compass::T_SMOOTH));
+      settings.add(compass::tr(compass::T_NEEDLE), nbt::ui::kItemEntry, compass::needle(dial.prefs.pointer).name);
+      settings.add(compass::tr(compass::T_ABOUT), nbt::ui::kItemAction);
+      settings.add(compass::tr(compass::T_DONE), nbt::ui::kItemAction);
+      page.title = compass::tr(compass::T_SETTINGS);
+      page.items = &settings;
+      page.focus = focus;
+      page.hint = compass::tr(compass::T_MENU_HINT);
+    } else if (dial.about) {
+      page.title = compass::tr(compass::T_ABOUT);
+      page.hint = compass::tr(compass::T_ABOUT_HINT);
+      page.custom = &custom;
+    } else {
+      page.title = compass::tr(dial.details ? compass::T_DETAILS : compass::T_TITLE);
+      if (dial.details) {
+        page.status = compass::tr(own ? compass::T_ROLE_SCREEN : compass::T_ROLE_SERVICE);
+      } else {
+        const char* state = dial.demo ? compass::tr(compass::T_DEMO) :
+            dial.live || dial.heading < 0 ? "" : compass::tr(compass::T_SAVED);
+        snprintf(header, sizeof(header), "%s%s%s   %d/%d", state, *state ? "   " : "",
+                 compass::view_name(dial.prefs.view), dial.prefs.view + 1, compass::kViews);
+        page.status = header;
+      }
+      page.custom = &custom;
+      page.hint = compass::tr(dial.details ? compass::T_DETAILS_HINT : compass::T_DIAL_HINT);
+    }
 
     bool changed = false;
     lifecycle.tick(now, lines.status, &changed);
@@ -535,11 +683,18 @@ int main(int argc, char** argv) {
     (void)lifecycle.consume_show_requested();
 
     window.show(page, now);
-    window.wait(own ? 20 : 250);
+    const unsigned interval = own ? 20 : (menu || dial.details || dial.about ? 100 : 33);
+    const uint64_t took = nbt::app::monotonic_ms() - now;
+    window.wait(took < interval ? interval - static_cast<unsigned>(took) : 1);
   }
 
   if (own) compass.stop();
   window.close();
+  if (remember && dial.prefs.differs(original)) {
+    snprintf(pref_text, sizeof(pref_text), "%d %d %d %d\n", dial.prefs.view, dial.prefs.color,
+             dial.prefs.motion, dial.prefs.pointer);
+    write_file(pref_path, pref_text);
+  }
   lifecycle.close_fds();
   return 0;
 }
