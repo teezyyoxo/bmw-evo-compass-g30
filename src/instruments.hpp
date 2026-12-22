@@ -124,35 +124,42 @@ struct Instruments {
     const uint32_t mark = !live ? w.colors.muted : prefs.accent(expanded ? ink : 0xffda18);
     const uint32_t value = !live ? w.colors.muted : prefs.accent(expanded ? 0xe975ff : 0x45f58b);
 
+    const int rx = expanded ? expanded_radius(r, w.right - w.left) : r;
+    const auto guide = [=](int radius, int angle) {
+      if (!expanded) return polar(x, y, radius, angle);
+      const hud::Point p = scale_offset(Rotation(angle * 100), rounded(rx * radius, r), radius, 0);
+      return lv_point_precise_t{x + p.x, y + p.y};
+    };
     // One continuous white scale, with the long ticks labelled in tens of degrees.
     unsigned count = 0;
-    scale[count++] = polar(x, y, r, -span);
+    scale[count++] = guide(r, -span);
     for (int offset = -span; offset <= span; ++offset) {
       const int a = rose::wrap(heading + offset);
       if (a % 5) continue;
       const bool long_tick = a % 10 == 0;
       const Rotation turn(tape_offset(a, position));
-      const auto tick = [x, y, &turn](int rad) {
-        return lv_point_precise_t{x + rounded(rad * turn.s, 16384), y - rounded(rad * turn.c, 16384)};
+      const auto tick = [x, y, rx, r, &turn](int inset) {
+        const hud::Point p = scale_offset(turn, rx, r, inset);
+        return lv_point_precise_t{x + p.x, y + p.y};
       };
-      const lv_point_precise_t edge = tick(r);
+      const lv_point_precise_t edge = tick(0);
       scale[count++] = edge;
-      scale[count++] = tick(r - d::px(long_tick ? 7 : 3));
+      scale[count++] = tick(d::px(long_tick ? 7 : 3));
       scale[count++] = edge;
       if (a % (full ? 30 : 10) || (!full && (offset < -span + 4 || offset > span - 4))) continue;
-      const lv_point_precise_t p = tick(r + d::px(11));
+      const lv_point_precise_t p = tick(-d::px(expanded ? 14 : 11));
       char text[16];
       snprintf(text, sizeof(text), "%02d", a ? a / 10 : 36);
       if (!label(w, text, w.fonts.line, ink, p.x, p.y)) return -1;
     }
-    scale[count++] = polar(x, y, r, span);
+    scale[count++] = guide(r, span);
     if (!path(w.screen, scale, count, d::px(1), ink)) return -1;
 
     const int inside = full ? 1 : 3;
     for (int i = 0; i < inside; ++i) {
       const int radius = r * (i + 1) / (inside + 1);
       int n = 0;
-      for (int a = -span; a <= span; a += 5) rings[i][n++] = polar(x, y, radius, a);
+      for (int a = -span; a <= span; a += 5) rings[i][n++] = guide(radius, a);
       if (expanded) {
         if (!path(w.screen, rings[i], n, 1, 0x8294ac)) return -1;
       } else {
@@ -182,8 +189,8 @@ struct Instruments {
     }
     char bearing[12];
     snprintf(bearing, sizeof(bearing), "%03d°", heading);
-    const int col = (w.right - w.left) / 6;
-    const int side = (w.top + w.bottom) / 2;
+    const int col = (w.right - w.left) / (expanded ? 13 : 6);
+    const int side = (w.top + w.bottom) / 2 - (expanded ? d::px(16) : 0);
     if (!label(w, "HDG", w.fonts.line, w.colors.muted, w.left + col, side - d::px(16)) ||
         !label(w, bearing, w.fonts.title, value, w.left + col, side + d::px(8)) ||
         !label(w, rose::abbreviation(rose::sector(heading)), w.fonts.title, value, w.right - col, side + d::px(8)) ||

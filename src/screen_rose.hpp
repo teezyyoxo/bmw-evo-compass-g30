@@ -76,7 +76,9 @@ inline const Needle& needle(int id) {
 inline int fine_sin(int angle) {
   const int a = (angle + 36000) % 36000;
   const int lo = rose::sin_q14(a / 100), hi = rose::sin_q14(a / 100 + 1);
-  return lo + (hi - lo) * (a % 100) / 100;
+  // Divide once after weighting both samples so mirrored angles round alike.
+  const int fraction = a % 100;
+  return (lo * (100 - fraction) + hi * fraction) / 100;
 }
 inline int rounded(int value, int scale) {
   return (value + (value < 0 ? -scale / 2 : scale / 2)) / scale;
@@ -92,6 +94,17 @@ struct Rotation {
     return v;
   }
 };
+
+// Boeing EXPANDED uses the wide panel, keeping the side readouts clear.
+// Widen only the scale coordinates. Symbols, text and tick lengths stay unscaled.
+inline int expanded_radius(int radius, int width) {
+  const int limit = width * 2 / 5;
+  return 2 * radius < limit ? 2 * radius : limit;
+}
+inline hud::Point scale_offset(const Rotation& turn, int rx, int ry, int inset) {
+  return hud::Point{static_cast<int16_t>(rounded((rx - inset) * turn.s, 16384)),
+                    static_cast<int16_t>(-rounded((ry - inset) * turn.c, 16384))};
+}
 
 struct Preferences {
   int view, color, motion, pointer;

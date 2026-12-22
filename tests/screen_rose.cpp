@@ -36,6 +36,20 @@ int main() {
   assert(m.position(300) == -1);
   assert(compass::tape_offset(0, 35950) == 50);
   assert(compass::tape_offset(355, 150) == -650);
+  // The wide scale is symmetric through north and keeps the original height.
+  const int ry = 276, rx = compass::expanded_radius(ry, 1376);
+  assert(rx == 550 && compass::expanded_radius(ry, 2000) == 552);
+  const hud::Point top = compass::scale_offset(compass::Rotation(0), rx, ry, 0);
+  assert(top.x == 0 && top.y == -ry);
+  int last_x = 0;
+  for (int a = 0; a <= 6500; a += 5) {
+    const hud::Point left = compass::scale_offset(compass::Rotation(-a), rx, ry, 0);
+    const hud::Point right = compass::scale_offset(compass::Rotation(a), rx, ry, 0);
+    assert(left.x == -right.x && left.y == right.y);
+    assert(right.x >= last_x && right.y >= -ry && right.y < 0);
+    last_x = right.x;
+  }
+  assert(last_x >= 495 && last_x <= 500);
   compass::Preferences prefs = {};
   prefs.change(0, -1);
   assert(prefs.view == compass::kExpanded);

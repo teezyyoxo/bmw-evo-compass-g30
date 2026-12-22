@@ -24,7 +24,7 @@
 
 ## Reading the dial
 
-Turn the iDrive wheel to switch styles. **Dial** keeps north at the top. **Horizontal** moves a 120° scale under a fixed center mark. **Airbus ROSE**, **Airbus ARC** and **Boeing EXPANDED** keep the car pointing up while the scale turns. Read the aviation scales in tens of degrees, with 36 at north. The inner arcs are guides only. All five views use the same vehicle heading.
+Turn the iDrive wheel to switch styles. **Dial** keeps north at the top. **Horizontal** moves a 120° scale under a fixed center mark. **Airbus ROSE**, **Airbus ARC** and **Boeing EXPANDED** keep the car pointing up while the scale turns. Read the aviation scales in tens of degrees, with 36 at north. Boeing EXPANDED uses a wide 130° arc centered on the dashed reference. The inner arcs are guides only. All five views use the same vehicle heading.
 
 ![Dial at 355 degrees](docs/dial.png)
 ![Horizontal heading tape crossing north](docs/horizontal.png)

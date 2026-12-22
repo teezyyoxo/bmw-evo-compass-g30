@@ -6,6 +6,7 @@ This fork tracks its own [VERSION](VERSION). The development packages use [`tg-c
 ## 0.1.2 · December 22, 2026
 
 - Center controller hints in the footer.
+- Widen the Boeing EXPANDED scale and its three guides while keeping the center reference and 130° sector fixed.
 
 ## 0.1.1 · December 22, 2026
 
